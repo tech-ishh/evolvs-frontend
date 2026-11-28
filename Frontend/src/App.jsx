@@ -40,6 +40,7 @@ import PublicProfilePage from './components/profile/PublicProfilePage.jsx';
 import { adminService } from './services/adminService.js';
 import Report from "./pages/Report.jsx";
 import { Redirect } from './utils/navigate.js';
+import Performance from './components/admin/Performance.jsx';
 
 function renderAdminRoute(route) {
   if (route === '/admin/login') {
@@ -54,6 +55,7 @@ function renderAdminRoute(route) {
   if (route === '/admin/connections') return <AdminProtectedRoute><ConnectionsManagement /></AdminProtectedRoute>;
   if (route === '/admin/analytics') return <AdminProtectedRoute><Analytics /></AdminProtectedRoute>;
   if (route === '/admin/notifications') return <AdminProtectedRoute><Notifications /></AdminProtectedRoute>;
+  if (route === '/admin/performance') return <AdminProtectedRoute><Performance /></AdminProtectedRoute>;
   if (route === '/admin/settings') return <AdminSettings />;
   return <Redirect to="/admin/dashboard" />;
 }

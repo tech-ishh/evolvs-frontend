@@ -3,6 +3,7 @@ import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
 import { navigate } from '../../utils/navigate.js';
+import DashboardCharts from './DashboardCharts.jsx';
 
 const styles = `
 /* ===== DASHBOARD LIGHT THEME TEXT FIX ===== */
@@ -380,6 +381,8 @@ export default function Dashboard() {
   const [users, setUsers] = useState(null);
   const [posts, setPosts] = useState(null);
   const [reports, setReports] = useState(null);
+  const [skillPosts, setSkillPosts] = useState(null);
+  const [identityUsers, setIdentityUsers] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingPosts, setLoadingPosts] = useState(true);
@@ -443,6 +446,7 @@ export default function Dashboard() {
             icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>}
           />
         </div>
+        <DashboardCharts skillPosts={skillPosts} identityUsers={identityUsers} />
 
         {/* Platform Growth Chart */}
         <div className="adm-dash-section" style={{ marginBottom: '1.25rem' }}>

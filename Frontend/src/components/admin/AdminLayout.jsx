@@ -114,6 +114,9 @@ const styles = `
   .adm-layout-root .adm-layout-content [class*="section"] {
     border-color: #E8E3EF;
   }
+      body.adm-sb-collapsed .adm-layout-main {
+    margin-left: 0 !important;
+  }
 
   @media (max-width: 899px) {
     .adm-layout-main {
@@ -131,9 +134,22 @@ const styles = `
 function getRoute() {
   return window.location.pathname.replace(/\/+$/, '') || '/';
 }
+
 export default function AdminLayout({ children, pageTitle }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() => window.innerWidth >= 900);
   const [currentRoute, setCurrentRoute] = useState(getRoute);
+
+  // re-render when the screen size changes
+  useEffect(() => {
+    const onResize = () => {
+      const desktop = window.innerWidth >= 900;
+      setIsDesktop(desktop);
+      if (desktop) setSidebarOpen(false); // reset mobile drawer state
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     const sync = () => setCurrentRoute(getRoute());
@@ -147,9 +163,9 @@ export default function AdminLayout({ children, pageTitle }) {
 
   const handleNavigate = (route) => {
     if (!route) return;
-    navigate(route.startsWith('/') ? route : `/${route}`);
-
-    setCurrentRoute(nextRoute);
+    const next = route.startsWith('/') ? route : `/${route}`;
+    navigate(next);
+    setCurrentRoute(next);
   };
 
   return (
@@ -159,7 +175,7 @@ export default function AdminLayout({ children, pageTitle }) {
         <AdminSidebar
           currentRoute={currentRoute}
           onNavigate={handleNavigate}
-          isOpen={sidebarOpen || window.innerWidth >= 900}
+          isOpen={isDesktop ? true : sidebarOpen}
           onClose={() => setSidebarOpen(false)}
         />
         <main className="adm-layout-main">
@@ -175,4 +191,3 @@ export default function AdminLayout({ children, pageTitle }) {
     </>
   );
 }
-

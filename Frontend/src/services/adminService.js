@@ -42,7 +42,7 @@ const clearAdminSession = () => {
   localStorage.removeItem(ADMIN_USER_KEY);
   sessionStorage.removeItem(ADMIN_TOKEN_KEY);
   sessionStorage.removeItem(ADMIN_USER_KEY);
-  sessionStorage.removeItem(DEMO_KEY);
+
 };
 
 const request = async (path, opts = {}) => {
@@ -114,6 +114,40 @@ export const adminService = {
     if (token) return !isTokenExpired(token);
     const user = this.getAdminUser();
     return !!user && String(user.role).toUpperCase() === 'ADMIN';
+  },
+  async getPerformance(params = {}) {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== '')
+    ).toString();
+    try {
+      return await request(`/api/admin/performance${query ? `?${query}` : ''}`);
+    } catch {
+      return null; // falls back to mock data in Performance.jsx
+    }
+  },
+
+  async getApiLogs(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    try {
+      return await request(`/api/api-logs${qs ? `?${qs}` : ''}`);
+    } catch {
+      return null;
+    }
+  },
+  async getPostsBySkill() {
+    try {
+      return await request('/api/admin/dashboard/posts-by-skill');
+    } catch {
+      return null;
+    }
+  },
+
+  async getUsersByIdentity() {
+    try {
+      return await request('/api/admin/dashboard/users-by-identity');
+    } catch {
+      return null;
+    }
   },
 
   async adminLogin(email, password, rememberMe = false) {

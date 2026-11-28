@@ -137,6 +137,27 @@ const styles = `
     background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25); border-radius: 9px;
     padding: 0.6rem 0.9rem; font-size: 0.8rem; color: #FCA5A5; margin-bottom: 0.75rem;
   }
+      .adm-um-tag-identity { background: rgba(170,69,245,0.12); color: #C084FC; }
+        .adm-um-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .adm-um-table { min-width: 820px; }
+  .adm-um-nowrap { white-space: nowrap; }
+  .adm-um-user-info { min-width: 0; }
+  .adm-um-user-name { white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .adm-um-table-wrap::-webkit-scrollbar { height: 6px; }
+  .adm-um-table-wrap::-webkit-scrollbar-thumb { background: rgba(170,69,245,0.25); border-radius: 4px; }
+  .adm-um-actions { flex-wrap: nowrap; }
+  .adm-um-btn { white-space: nowrap; }
+
+  @media (max-width: 640px) {
+    .adm-um-search { max-width: 100%; flex: 1 1 100%; }
+    .adm-um-table th, .adm-um-table td { padding: 0.65rem 0.75rem; }
+    .adm-um-pagination { flex-direction: column; gap: 0.7rem; align-items: flex-start; }
+    .adm-um-page-btns { flex-wrap: wrap; }
+    .adm-um-modal { padding: 1.1rem; }
+  }
+      .adm-um-search input { color: #211B2B !important; }
+  .adm-um-search input::placeholder { color: #9A92A6 !important; }
+  .adm-um-select { background: #fff !important; color: #211B2B !important; border-color: #E8E3EF !important; }
 `;
 
 function formatDate(v) {
@@ -156,15 +177,56 @@ function extractUsers(payload) {
   if (!payload) return [];
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload.data)) return payload.data;
-  if (Array.isArray(payload.users)) return payload.users;
-  if (Array.isArray(payload.items)) return payload.items;
   return [];
 }
 
-function getInitials(u) {
-  const name = u?.name ?? u?.username ?? u?.email ?? '?';
-  return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
+
+const getUserId = (u) => u?.userId ?? u?._id ?? u?.id;
+
+const getDisplayName = (u) => u?.username || `User #${u?.userId ?? '?'}`;
+
+const getInitials = (u) =>
+  u?.username ? u.username.slice(0, 2).toUpperCase() : '?';
+
+const countryName = (code) => {
+  if (!code) return '—';
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code;
+  } catch {
+    return code;
+  }
+};
+
+function Avatar({ user }) {
+  if (user?.avatarUrl) {
+    return (
+      <img
+        src={user.avatarUrl}
+        alt={getDisplayName(user)}
+        style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+      />
+    );
+  }
+  return <div className="adm-um-avatar">{getInitials(user)}</div>;
 }
+
+function IdentityTags({ identity }) {
+  if (!Array.isArray(identity) || identity.length === 0) return <span style={{ opacity: 0.4 }}>—</span>;
+  const shown = identity.slice(0, 2);
+  const extra = identity.length - shown.length;
+  return (
+    <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'nowrap' }}>
+      {shown.map((i) => (
+        <span key={i} className="adm-um-tag adm-um-tag-identity">{i}</span>
+      ))}
+      {extra > 0 && (
+        <span className="adm-um-tag adm-um-tag-inactive" title={identity.slice(2).join(', ')}>+{extra}</span>
+      )}
+    </div>
+  );
+}
+
 
 function UserDetailModal({ user, onClose, onAction }) {
   const [actionLoading, setActionLoading] = useState(false);
@@ -188,15 +250,12 @@ function UserDetailModal({ user, onClose, onAction }) {
           <button className="adm-um-modal-close" onClick={onClose}>✕</button>
         </div>
         {[
-          ['Name', user?.name ?? '—'],
           ['Username', user?.username ?? '—'],
-          ['Email', user?.email ?? '—'],
-          ['Role', user?.role ?? 'user'],
+          ['User ID', user?.userId ?? '—'],
+          ['Identity', (user?.identity ?? []).join(', ') || '—'],
+          ['Country', countryName(user?.country)],
           ['Status', <StatusTag key="s" status={user?.status ?? 'active'} />],
-          ['Joined', formatDate(user?.createdAt ?? user?.joinedAt)],
-          ['Posts', user?.postsCount ?? user?.posts ?? '—'],
-          ['Connections', user?.connectionsCount ?? user?.connections ?? '—'],
-          ['ID', <span key="id" style={{ fontSize: '0.72rem', opacity: 0.5 }}>{user?._id ?? user?.id ?? '—'}</span>],
+          ['Joined', formatDate(user?.createdAt)],
         ].map(([k, v]) => (
           <div className="adm-um-modal-row" key={k}>
             <span className="adm-um-modal-key">{k}</span>
@@ -210,7 +269,7 @@ function UserDetailModal({ user, onClose, onAction }) {
               className="adm-um-modal-btn"
               style={{ background: 'rgba(34,197,94,0.15)', color: '#4ADE80' }}
               disabled={actionLoading}
-              onClick={() => doAction(() => adminService.reactivateUser(user._id ?? user.id))}
+              onClick={() => doAction(() => adminService.reactivateUser(getUserId(user)))}
             >
               {actionLoading ? '…' : 'Reactivate'}
             </button>
@@ -219,7 +278,7 @@ function UserDetailModal({ user, onClose, onAction }) {
               className="adm-um-modal-btn"
               style={{ background: 'rgba(245,158,11,0.15)', color: '#FCD34D' }}
               disabled={actionLoading}
-              onClick={() => doAction(() => adminService.suspendUser(user._id ?? user.id))}
+              onClick={() => doAction(() => adminService.suspendUser(getUserId(user)))}
             >
               {actionLoading ? '…' : 'Suspend'}
             </button>
@@ -282,67 +341,78 @@ function ConfirmModal({ title, message, confirmLabel, confirmColor, onConfirm, o
 const PAGE_SIZE = 15;
 
 export default function UsersManagement() {
-  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const [selectedUser, setSelectedUser] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
+  const [allUsers, setAllUsers] = useState([]);
+  const [identityFilter, setIdentityFilter] = useState('');
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const params = { page, limit: PAGE_SIZE };
-      if (search) params.search = search;
-      if (statusFilter) params.status = statusFilter;
-      const res = await adminService.getUsers(params);
-      setUsers(extractUsers(res));
-      setTotal(res?.total ?? res?.data?.total ?? extractUsers(res).length);
+      const res = await adminService.getUsers({ page: 1, limit: 100 });
+      setAllUsers(extractUsers(res));
     } catch (ex) {
       setError(ex.message || 'Failed to load users.');
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter]);
+  }, []);
 
   useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
+  // ---- client-side filter + pagination ----
+  const q = search.trim().toLowerCase();
+
+  const identityOptions = [...new Set(allUsers.flatMap((u) => u.identity ?? []))].sort();
+
+  const filteredUsers = allUsers.filter((u) => {
+    if (identityFilter && !(u.identity ?? []).includes(identityFilter)) return false;
+    if (!q) return true;
+    return [u.username, String(u.userId), u.country, countryName(u.country), ...(u.identity ?? [])]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
+  });
+
+  const total = filteredUsers.length;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const users = filteredUsers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const handleSuspend = (user) => {
     setConfirmAction({
       title: 'Suspend User',
-      message: `Suspend ${user.name ?? user.email}? They will lose access to the platform.`,
+      message: `Suspend ${getDisplayName(user)}? They will lose access to the platform.`,
       confirmLabel: 'Suspend',
       confirmColor: '#F59E0B',
       requireReason: true,
-      fn: async (reason) => { await adminService.suspendUser(user._id ?? user.id, reason); fetchUsers(); },
+      fn: async (reason) => { await adminService.suspendUser(getUserId(user), reason); fetchUsers(); },
     });
   };
 
   const handleReactivate = (user) => {
     setConfirmAction({
       title: 'Reactivate User',
-      message: `Reactivate ${user.name ?? user.email}? They will regain access.`,
+      message: `Reactivate ${getDisplayName(user)}? They will regain access.`,
       confirmLabel: 'Reactivate',
       confirmColor: '#22C55E',
       requireReason: false,
-      fn: async () => { await adminService.reactivateUser(user._id ?? user.id); fetchUsers(); },
+      fn: async () => { await adminService.reactivateUser(getUserId(user)); fetchUsers(); },
     });
   };
 
   const handleDelete = (user) => {
     setConfirmAction({
       title: 'Delete User',
-      message: `Permanently delete ${user.name ?? user.email}? This action cannot be undone.`,
+      message: `Permanently delete ${getDisplayName(user)}? This action cannot be undone.`,
       confirmLabel: 'Delete',
       confirmColor: '#EF4444',
       requireReason: false,
-      fn: async () => { await adminService.deleteUser(user._id ?? user.id); fetchUsers(); },
+      fn: async () => { await adminService.deleteUser(getUserId(user)); fetchUsers(); },
     });
   };
 
@@ -354,20 +424,22 @@ export default function UsersManagement() {
           <div className="adm-um-toolbar">
             <div className="adm-um-search">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
               <input
                 type="text"
-                placeholder="Search by name or email…"
+                placeholder="Search username, ID, country…"
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               />
             </div>
-            <select className="adm-um-select" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
-              <option value="">All Status</option>
-              <option value="active">Active</option>
-              <option value="suspended">Suspended</option>
-              <option value="inactive">Inactive</option>
+            <select
+              className="adm-um-select"
+              value={identityFilter}
+              onChange={(e) => { setIdentityFilter(e.target.value); setPage(1); }}
+            >
+              <option value="">All Identities</option>
+              {identityOptions.map((i) => <option key={i} value={i}>{i}</option>)}
             </select>
           </div>
 
@@ -378,7 +450,8 @@ export default function UsersManagement() {
               <thead>
                 <tr>
                   <th>User</th>
-                  <th>Email</th>
+                  <th>Identity</th>
+                  <th>Country</th>
                   <th>Joined</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -386,27 +459,28 @@ export default function UsersManagement() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={5}><div className="adm-um-loading"><div className="adm-um-spinner" /> Loading users…</div></td></tr>
+                  <tr><td colSpan={6}><div className="adm-um-loading"><div className="adm-um-spinner" /> Loading users…</div></td></tr>
                 ) : users.length === 0 ? (
-                  <tr><td colSpan={5}><div className="adm-um-empty">No users found.</div></td></tr>
-                ) : users.map((u, i) => {
-                  const status = (u?.status ?? u?.accountStatus ?? 'active').toLowerCase();
+                  <tr><td colSpan={6}><div className="adm-um-empty">No users found.</div></td></tr>
+                ) : users.map((u) => {
+                  const status = (u?.status ?? 'active').toLowerCase();
                   const isSuspended = status === 'suspended' || status === 'banned';
                   return (
-                    <tr key={u._id ?? u.id ?? i}>
+                    <tr key={getUserId(u)}>
                       <td>
                         <div className="adm-um-user-cell">
-                          <div className="adm-um-avatar">{getInitials(u)}</div>
+                          <Avatar user={u} />
                           <div className="adm-um-user-info">
-                            <span className="adm-um-user-name">{u.name ?? '—'}</span>
-                            <span className="adm-um-user-username">@{u.username ?? 'unknown'}</span>
+                            <span className="adm-um-user-name" title={getDisplayName(u)}>{getDisplayName(u)}</span>
+                            <span className="adm-um-user-username">ID: {u.userId}</span>
                           </div>
                         </div>
                       </td>
-                      <td>{u.email ?? '—'}</td>
-                      <td>{formatDate(u.createdAt ?? u.joinedAt)}</td>
-                      <td><StatusTag status={u.status ?? u.accountStatus ?? 'active'} /></td>
-                      <td>
+                      <td className="adm-um-nowrap"><IdentityTags identity={u.identity} /></td>
+                      <td className="adm-um-nowrap">{countryName(u.country)}</td>
+                      <td className="adm-um-nowrap">{formatDate(u.createdAt)}</td>
+                      <td className="adm-um-nowrap"><StatusTag status={u.status ?? 'active'} /></td>
+                      <td className="adm-um-nowrap">
                         <div className="adm-um-actions">
                           <button className="adm-um-btn adm-um-btn-view" onClick={() => setSelectedUser(u)}>View</button>
                           {isSuspended ? (
@@ -423,23 +497,23 @@ export default function UsersManagement() {
               </tbody>
             </table>
             <div className="adm-um-pagination">
-              <span>Showing {users.length} of {total} users</span>
+              <span>{users.length} of {total} users</span>
               <div className="adm-um-page-btns">
-                <button className="adm-um-page-btn" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← Prev</button>
+                <button className="adm-um-page-btn" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>← Prev</button>
                 {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  const pg = Math.max(1, Math.min(page - 2, totalPages - 4)) + i;
+                  const pg = Math.max(1, Math.min(safePage - 2, totalPages - 4)) + i;
                   if (pg > totalPages) return null;
                   return (
                     <button
                       key={pg}
-                      className={`adm-um-page-btn${pg === page ? ' adm-um-page-btn-active' : ''}`}
+                      className={`adm-um-page-btn${pg === safePage ? ' adm-um-page-btn-active' : ''}`}
                       onClick={() => setPage(pg)}
                     >
                       {pg}
                     </button>
                   );
                 })}
-                <button className="adm-um-page-btn" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next →</button>
+                <button className="adm-um-page-btn" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)}>Next →</button>
               </div>
             </div>
           </div>

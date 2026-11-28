@@ -260,6 +260,27 @@ const styles = `
     }
   }
 `;
+const friendlyLoginError = (err) => {
+  const msg = String(err?.message || '');
+  const status = err?.status;
+
+  // Backend not reachable (server down, CORS, no internet)
+  if (err instanceof TypeError || /failed to fetch|networkerror/i.test(msg)) {
+    return 'Unable to connect to the server. Please check your internet connection and try again.';
+  }
+  // Route not found / raw framework messages
+  if (status === 404 || /^cannot (get|post)/i.test(msg)) {
+    return 'Login service is temporarily unavailable. Please try again later.';
+  }
+  if (status === 400) return 'Please enter a valid email and password.';
+  if (status === 401) return 'Incorrect email or password. Please try again.';
+  if (status === 403) return 'You do not have permission to access the admin panel.';
+  if (status === 429) return 'Too many attempts. Please wait a minute and try again.';
+  if (status >= 500) return 'Something went wrong on our side. Please try again shortly.';
+
+  // Messages we wrote ourselves in adminLogin are already user-friendly
+  return msg || 'Login failed. Please try again.';
+};
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('');
@@ -277,7 +298,6 @@ export default function AdminLogin() {
     if (!email.trim()) return 'Email is required.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Enter a valid email address.';
     if (!password) return 'Password is required.';
-    if (password.length < 6) return 'Password must be at least 6 characters.';
     return null;
   };
 
@@ -296,7 +316,8 @@ export default function AdminLogin() {
       await adminService.adminLogin(email, password, rememberMe);
       navigate('/admin/dashboard', { replace: true });
     } catch (ex) {
-      setError(ex.message || 'Login failed.');
+      console.error('[AdminLogin]', ex);
+      setError(friendlyLoginError(ex));
     } finally {
       setLoading(false);
     }
