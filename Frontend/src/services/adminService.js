@@ -6,6 +6,11 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 const ADMIN_TOKEN_KEY = 'evolv_admin_token';
 const ADMIN_USER_KEY = 'evolv_admin_user';
 import { navigate } from '../utils/navigate.js';
+const normalizeRole = (r) => String(r ?? '').toUpperCase().replace(/[\s-]+/g, '_');
+
+// accepts ADMIN, SUPER_ADMIN, SUPER-ADMIN, "super admin", SUPERADMIN
+const isAllowedRole = (r) => ['ADMIN', 'SUPER_ADMIN', 'SUPERADMIN'].includes(normalizeRole(r));
+
 
 
 const getToken = () =>
@@ -23,10 +28,10 @@ const isAdminToken = (token) => {
   const claims = decodeJwt(token);
   if (!claims) return false;
   return (
-    claims.role === 'admin' ||
-    claims.role === 'ADMIN' ||
-    (Array.isArray(claims.roles) && (claims.roles.includes('admin') || claims.roles.includes('ADMIN'))) ||
-    claims.isAdmin === true
+    isAllowedRole(claims.role) ||
+    (Array.isArray(claims.roles) && claims.roles.some(isAllowedRole)) ||
+    claims.isAdmin === true ||
+    claims.isSuperAdmin === true
   );
 };
 
@@ -113,7 +118,7 @@ export const adminService = {
     const token = getToken();
     if (token) return !isTokenExpired(token);
     const user = this.getAdminUser();
-    return !!user && String(user.role).toUpperCase() === 'ADMIN';
+    return !!user && isAllowedRole(user.role);
   },
   async getPerformance(params = {}) {
     const query = new URLSearchParams(
@@ -202,7 +207,7 @@ export const adminService = {
 
     const admin = payload?.admin;
     if (!admin) throw new Error('Invalid login response.');
-    if (String(admin.role).toUpperCase() !== 'ADMIN') {
+    if (!isAllowedRole(admin.role)) {
       throw new Error('Access denied. You do not have admin privileges.');
     }
     if (admin.status && String(admin.status).toUpperCase() !== 'ACTIVE') {
