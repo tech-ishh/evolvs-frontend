@@ -249,6 +249,72 @@ color: #62576F !important;
   }
   .adm-dash-pop-row span { display: inline-flex; align-items: center; gap: 0.45rem; }
   .adm-dash-pop-row b { color: #211B2B; font-weight: 700; }
+    .adm-dash-post-cell { display: flex; align-items: center; gap: 0.7rem; max-width: 300px; min-width: 0; }
+  .adm-dash-thumb {
+    width: 40px; height: 40px; border-radius: 8px; object-fit: cover;
+    flex-shrink: 0; background: #F0ECF4; display: block;
+  }
+  .adm-dash-thumb-fallback {
+    display: flex; align-items: center; justify-content: center; font-size: 1.05rem;
+  }
+      
+    .adm-dash-row-click { cursor: pointer; }
+  .adm-dash-modal-backdrop {
+    position: fixed; inset: 0; z-index: 400; background: rgba(33,27,43,0.55);
+    display: flex; align-items: center; justify-content: center; padding: 1rem;
+    backdrop-filter: blur(3px);
+  }
+  .adm-dash-modal {
+    background: #FFFFFF; border-radius: 18px; width: 100%; max-width: 480px;
+    max-height: 90vh; overflow-y: auto; padding: 0;
+    box-shadow: 0 24px 64px rgba(33,27,43,0.3);
+  }
+  .adm-dash-modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 1.25rem; border-bottom: 1px solid #F0ECF4;
+  }
+  .adm-dash-modal-title { font-size: 1rem; font-weight: 700; color: #211B2B; }
+  .adm-dash-modal-close {
+    width: 30px; height: 30px; border-radius: 8px; border: none; background: #F5F2F9;
+    color: #62576F; cursor: pointer; font-size: 0.9rem; display: flex; align-items: center; justify-content: center;
+  }
+  .adm-dash-modal-close:hover { background: #EBE4F3; color: #211B2B; }
+  .adm-dash-modal-body { padding: 1.25rem; }
+  .adm-dash-modal-media {
+    width: 100%; max-height: 300px; object-fit: contain; border-radius: 12px;
+    background: #0D0A15; margin-bottom: 1rem; display: block;
+  }
+  .adm-dash-modal-doc {
+    display: block; padding: 0.7rem 0.9rem; border: 1px solid #E8E3EF; border-radius: 10px;
+    margin-bottom: 1rem; color: #963BE0; font-size: 0.85rem; text-decoration: none;
+  }
+  .adm-dash-modal-caption { font-size: 1.05rem; font-weight: 700; color: #211B2B; margin: 0 0 0.9rem; line-height: 1.35; }
+  .adm-dash-modal-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1rem;
+    background: #FAF8FD; border: 1px solid #F0ECF4; border-radius: 12px; padding: 0.9rem 1rem;
+  }
+  .adm-dash-modal-field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+  .adm-dash-modal-field.full { grid-column: 1 / -1; }
+  .adm-dash-modal-key { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #81788D; }
+  .adm-dash-modal-val { font-size: 0.86rem; color: #211B2B; font-weight: 500; word-break: break-word; }
+  .adm-dash-modal-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .adm-dash-modal-chip { background: #F3E8FD; color: #963BE0; padding: 0.15rem 0.6rem; border-radius: 20px; font-size: 0.72rem; font-weight: 600; }
+  .adm-dash-modal-reacts { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .adm-dash-modal-react {
+    display: inline-flex; align-items: center; gap: 0.35rem; background: #FFFFFF;
+    border: 1px solid #E8E3EF; border-radius: 20px; padding: 0.2rem 0.65rem;
+    font-size: 0.8rem; font-weight: 600; color: #211B2B;
+  }
+  .adm-dash-modal-actions { display: flex; gap: 0.6rem; padding: 0 1.25rem 1.25rem; }
+  .adm-dash-modal-btn {
+    flex: 1; padding: 0.65rem 1rem; border-radius: 10px; border: none; cursor: pointer;
+    font-size: 0.85rem; font-weight: 600; font-family: inherit;
+  }
+  .adm-dash-modal-btn-primary { background: linear-gradient(135deg, #AA45F5, #8B2FD8); color: #fff; }
+  .adm-dash-modal-btn-primary:hover { opacity: 0.92; }
+  .adm-dash-modal-btn-close { background: #F0ECF4; color: #62576F; }
+  .adm-dash-modal-btn-close:hover { background: #E8E3EF; }
+    .adm-dash-post-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 `;
 function StatCard({ label, value, sub, color, icon, tooltip }) {
   const [open, setOpen] = useState(false);
@@ -399,6 +465,103 @@ function PostStatusTag({ status }) {
   return <span className="adm-dash-tag" style={{ background: '#F0ECF4', color: '#62576F' }}>{status || '—'}</span>;
 }
 
+function PostThumb({ post }) {
+  const media = post?.media?.[0];
+  const url = media?.mediaUrl;
+  const type = media?.mediaType ?? post?.postType;
+
+  if (type === 'IMAGE' && url) {
+    return <img className="adm-dash-thumb" src={url} alt="" loading="lazy" />;
+  }
+  if (type === 'VIDEO' && url) {
+    return <video className="adm-dash-thumb" src={`${url}#t=0.1`} muted preload="metadata" playsInline />;
+  }
+  const icon = type === 'VIDEO' ? '🎬' : type === 'DOCUMENT' || type === 'TEXT' ? '📄' : '🖼️';
+  return <div className="adm-dash-thumb adm-dash-thumb-fallback">{icon}</div>;
+}
+
+function PostPreviewModal({ post, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const mediaList = Array.isArray(post?.media) ? post.media : [];
+  const author = post?.user?.name ?? post?.userName ?? post?.author?.name ?? '—';
+  const reactions = post?.reactionCounts ?? {};
+
+  return (
+    <div className="adm-dash-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="adm-dash-modal">
+
+        <div className="adm-dash-modal-head">
+          <span className="adm-dash-modal-title">Post Details</span>
+          <button className="adm-dash-modal-close" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+
+        <div className="adm-dash-modal-body">
+          {mediaList.map((m, i) => {
+            if (m.mediaType === 'IMAGE') return <img key={m.id ?? i} className="adm-dash-modal-media" src={m.mediaUrl} alt="" />;
+            if (m.mediaType === 'VIDEO') return <video key={m.id ?? i} className="adm-dash-modal-media" src={m.mediaUrl} controls />;
+            return (
+              <a key={m.id ?? i} className="adm-dash-modal-doc" href={m.mediaUrl} target="_blank" rel="noreferrer">
+                📄 {m.altText ?? 'Open file'}
+              </a>
+            );
+          })}
+
+          <h3 className="adm-dash-modal-caption">{post?.caption ?? post?.content ?? '(no caption)'}</h3>
+
+          <div className="adm-dash-modal-grid">
+            <div className="adm-dash-modal-field">
+              <span className="adm-dash-modal-key">Author</span>
+              <span className="adm-dash-modal-val">{author}</span>
+            </div>
+            <div className="adm-dash-modal-field">
+              <span className="adm-dash-modal-key">Type</span>
+              <span className="adm-dash-modal-val">{post?.postType ?? '—'}</span>
+            </div>
+            <div className="adm-dash-modal-field">
+              <span className="adm-dash-modal-key">Status</span>
+              <span className="adm-dash-modal-val"><PostStatusTag status={post?.moderation_status ?? post?.moderationStatus} /></span>
+            </div>
+            <div className="adm-dash-modal-field">
+              <span className="adm-dash-modal-key">Created</span>
+              <span className="adm-dash-modal-val">{formatDate(post?.createdAt)}</span>
+            </div>
+            <div className="adm-dash-modal-field full">
+              <span className="adm-dash-modal-key">Skills</span>
+              <span className="adm-dash-modal-val">
+                {Array.isArray(post?.skills) && post.skills.length > 0 ? (
+                  <span className="adm-dash-modal-chips">
+                    {post.skills.map((s) => <span key={s.skillId} className="adm-dash-modal-chip">{s.skillName}</span>)}
+                  </span>
+                ) : '—'}
+              </span>
+            </div>
+
+            <div className="adm-dash-modal-field full">
+              <span className="adm-dash-modal-key">Reactions</span>
+              <span className="adm-dash-modal-reacts">
+                <span className="adm-dash-modal-react" title="Appreciate"><Heart size={14} color="#EF4444" /> {reactions.APPRECIATE ?? 0}</span>
+                <span className="adm-dash-modal-react" title="Helpful"><Sparkles size={14} color="#F59E0B" /> {reactions.HELPFUL ?? 0}</span>
+                <span className="adm-dash-modal-react" title="Learned"><CircleCheck size={14} color="#22C55E" /> {post?.learningCount ?? 0}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="adm-dash-modal-actions">
+          <button className="adm-dash-modal-btn adm-dash-modal-btn-primary" onClick={() => navigate('/admin/posts')}>Manage in Posts</button>
+          <button className="adm-dash-modal-btn adm-dash-modal-btn-close" onClick={onClose}>Close</button>
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
 function extractArray(payload) {
   if (!payload) return [];
   if (Array.isArray(payload)) return payload;
@@ -427,6 +590,7 @@ export default function Dashboard() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [loadingReports, setLoadingReports] = useState(true);
+  const [selectedPost, setSelectedPost] = useState(null);
   const [reactionSummary, setReactionSummary] = useState(null);
 
   useEffect(() => {
@@ -556,15 +720,21 @@ export default function Dashboard() {
             <tbody>
               {loadingPosts ? <LoadingRow cols={4} /> : recentPosts.length === 0 ? <EmptyRow cols={4} /> :
                 recentPosts.map((p, i) => (
-                  <tr key={p.id ?? p._id ?? i}>
-                    <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {p.content ?? p.caption ?? p.text ?? '—'}
+                  <tr key={p.id ?? p._id ?? i} className="adm-dash-row-click" onClick={() => setSelectedPost(p)}>
+                    <td>
+                      <div className="adm-dash-post-cell">
+                        <PostThumb post={p} />
+                        <span className="adm-dash-post-text" title={p.caption ?? p.content ?? ''}>
+                          {p.caption ?? p.content ?? p.text ?? '(no caption)'}
+                        </span>
+                      </div>
                     </td>
-                    <td>{p.userName ?? p.author?.name ?? '—'}</td>
+                    <td>{p.user?.name ?? p.userName ?? p.author?.name ?? '—'}</td>
                     <td>{formatDate(p.createdAt)}</td>
-                    <td><PostStatusTag status={p.moderationStatus} /></td>
+                    <td><PostStatusTag status={p.moderation_status ?? p.moderationStatus} /></td>
                   </tr>
-                ))}
+                ))
+              }
             </tbody>
           </table>
         </div>
@@ -586,19 +756,23 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody>
-              {loadingReports ? <LoadingRow cols={5} /> : recentReports.length === 0 ? <EmptyRow cols={5} /> : recentReports.map((r, i) => (
-                <tr key={r._id ?? r.id ?? i}>
-                  <td>{r.reason ?? r.type ?? '—'}</td>
-                  <td>{r.reporter?.name ?? r.reportedBy ?? '—'}</td>
-                  <td>{r.targetType ?? r.contentType ?? '—'}</td>
-                  <td>{formatDate(r.createdAt)}</td>
-                  <td><StatusTag status={r.status ?? 'pending'} /></td>
-                </tr>
-              ))}
+              {loadingReports ? <LoadingRow cols={5} /> : recentReports.length === 0 ? <EmptyRow cols={5} /> :
+                recentReports.map((r, i) => (
+                  <tr key={r._id ?? r.id ?? i}>
+                    <td>{r.reason ?? r.type ?? '—'}</td>
+                    <td>{r.reporter?.name ?? r.reportedBy ?? '—'}</td>
+                    <td>{r.targetType ?? r.contentType ?? '—'}</td>
+                    <td>{formatDate(r.createdAt)}</td>
+                    <td><StatusTag status={r.status ?? 'pending'} /></td>
+                  </tr>
+                ))
+              }
             </tbody>
           </table>
         </div>
+        {selectedPost && <PostPreviewModal post={selectedPost} onClose={() => setSelectedPost(null)} />}
       </AdminLayout>
+
     </AdminProtectedRoute>
   );
 }

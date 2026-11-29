@@ -56,19 +56,24 @@ const styles = `
 .adm-dc-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .adm-dc-pct { color: #81788D; font-size: 0.75rem; min-width: 44px; text-align: right; }
 .adm-dc-legend { max-height: 220px; overflow-y: auto; padding-right: 0.25rem; }
+.adm-dc-skills-scroll { max-height: 420px; overflow-y: auto; }
+.adm-dc-skills-scroll::-webkit-scrollbar { width: 6px; }
+.adm-dc-skills-scroll::-webkit-scrollbar-thumb { background: rgba(170,69,245,0.25); border-radius: 4px; }
 `;
 
 function SkillPostsChart({ rows }) {
   const max = Math.max(...rows.map((r) => r.value), 1);
   return (
-    <div className="adm-dc-body">
-      {rows.map((r) => (
-        <div className="adm-dc-row" key={r.name}>
-          <span className="adm-dc-name" title={r.name}>{r.name}</span>
-          <div className="adm-dc-track"><div className="adm-dc-fill" style={{ width: `${(r.value / max) * 100}%` }} /></div>
-          <span className="adm-dc-val">{r.value.toLocaleString()}</span>
-        </div>
-      ))}
+    <div className="adm-dc-skills-scroll">
+      <div className="adm-dc-body">
+        {rows.map((r) => (
+          <div className="adm-dc-row" key={r.name}>
+            <span className="adm-dc-name" title={r.name}>{r.name}</span>
+            <div className="adm-dc-track"><div className="adm-dc-fill" style={{ width: `${(r.value / max) * 100}%` }} /></div>
+            <span className="adm-dc-val">{r.value.toLocaleString()}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -125,7 +130,7 @@ export default function DashboardCharts({ skillPosts = null, identityUsers = nul
     [identityUsers],
   );
 
-  const skills = (skillRows ?? STATIC_SKILL_POSTS).slice().sort((a, b) => b.value - a.value).slice(0, 8);
+  const skills = (skillRows ?? STATIC_SKILL_POSTS).slice().sort((a, b) => b.value - a.value);
   const identities = (identityRows ?? STATIC_IDENTITY_USERS).slice().sort((a, b) => b.value - a.value);
 
   return (
@@ -134,7 +139,7 @@ export default function DashboardCharts({ skillPosts = null, identityUsers = nul
       <div className="adm-dc-grid">
         <div className="adm-dash-section">
           <div className="adm-dash-section-header">
-            <span className="adm-dash-section-title">Posts by Skill</span>
+            <span className="adm-dash-section-title">Posts by Skill ({skills.length})</span>
             {!skillRows && <span className="adm-dc-sample">Sample data</span>}
           </div>
           <SkillPostsChart rows={skills} />
