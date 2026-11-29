@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
 import { navigate } from '../../utils/navigate.js';
 import DashboardCharts from './DashboardCharts.jsx';
+import { useState, useEffect, useRef } from 'react';
+import { Heart, Sparkles, CircleCheck } from 'lucide-react';
 
 const styles = `
 /* ===== DASHBOARD LIGHT THEME TEXT FIX ===== */
@@ -234,11 +236,40 @@ color: #62576F !important;
     min-width: 280px;
   }
   .adm-dash-chart-bar:hover { opacity: 0.85; }
+    .adm-dash-card-pop { position: relative; cursor: pointer; }
+  .adm-dash-pop-box {
+    position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 30;
+    background: #FFFFFF; border: 1px solid #E8E3EF; border-radius: 12px;
+    padding: 0.7rem 0.9rem; box-shadow: 0 12px 32px rgba(33,27,43,0.14);
+    display: flex; flex-direction: column; gap: 0.5rem;
+  }
+  .adm-dash-pop-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 0.82rem; color: #51485D;
+  }
+  .adm-dash-pop-row span { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .adm-dash-pop-row b { color: #211B2B; font-weight: 700; }
 `;
+function StatCard({ label, value, sub, color, icon, tooltip }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
 
-function StatCard({ label, value, sub, color, icon }) {
+  // close when tapping outside (touch devices)
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+
   return (
-    <div className="adm-dash-card">
+    <div
+      ref={ref}
+      className={`adm-dash-card${tooltip ? ' adm-dash-card-pop' : ''}`}
+      onMouseEnter={() => tooltip && setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onClick={() => tooltip && setOpen(true)}
+    >
       <div className="adm-dash-card-header">
         <span className="adm-dash-card-label">{label}</span>
         <div className="adm-dash-card-icon" style={{ background: `${color}18` }}>
@@ -249,6 +280,7 @@ function StatCard({ label, value, sub, color, icon }) {
         {value ?? '—'}
       </div>
       {sub && <div className="adm-dash-card-sub">{sub}</div>}
+      {tooltip && open && <div className="adm-dash-pop-box">{tooltip}</div>}
     </div>
   );
 }
@@ -359,6 +391,14 @@ function StatusTag({ status }) {
   );
 }
 
+function PostStatusTag({ status }) {
+  const s = (status ?? '').toUpperCase();
+  if (s === 'APPROVED') return <span className="adm-dash-tag adm-dash-tag-active">Approved</span>;
+  if (s === 'REVIEW') return <span className="adm-dash-tag adm-dash-tag-pending">In Review</span>;
+  if (s === 'REJECTED') return <span className="adm-dash-tag adm-dash-tag-removed">Rejected</span>;
+  return <span className="adm-dash-tag" style={{ background: '#F0ECF4', color: '#62576F' }}>{status || '—'}</span>;
+}
+
 function extractArray(payload) {
   if (!payload) return [];
   if (Array.isArray(payload)) return payload;
@@ -387,16 +427,21 @@ export default function Dashboard() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [loadingReports, setLoadingReports] = useState(true);
+  const [reactionSummary, setReactionSummary] = useState(null);
 
   useEffect(() => {
     adminService.getDashboardStats().then((r) => { setStats(r); setLoadingStats(false); });
     adminService.getAnalytics('weekly').then(setAnalytics);
-    adminService.getUsers({ limit: 5 }).then((r) => { setUsers(r); setLoadingUsers(false); }).catch(() => { setUsers(null); setLoadingUsers(false); });
-    adminService.getPosts({ limit: 5 }).then((r) => { setPosts(r); setLoadingPosts(false); }).catch(() => { setPosts(null); setLoadingPosts(false); });
     adminService.getReports({ limit: 5 }).then((r) => { setReports(r); setLoadingReports(false); }).catch(() => { setReports(null); setLoadingReports(false); });
+    adminService.getPostsBySkill().then(setSkillPosts);
+    adminService.getReactionSummary().then(setReactionSummary);
+    adminService.getUsersByIdentity().then(setIdentityUsers);
+    adminService.getLatestUsers().then((r) => { setUsers(r); setLoadingUsers(false); });
+    adminService.getLatestPosts().then((r) => { setPosts(r); setLoadingPosts(false); });
   }, []);
 
   const s = extractStats(stats);
+  const rs = reactionSummary?.data ?? reactionSummary ?? {};
   const recentUsers = extractArray(users).slice(0, 5);
   const recentPosts = extractArray(posts).slice(0, 5);
   const recentReports = extractArray(reports).slice(0, 5);
@@ -441,25 +486,28 @@ export default function Dashboard() {
           <StatCard
             label="Total Reactions"
             value={loadingStats ? '…' : (s.totalReactions ?? '—')}
-            sub="Likes & reactions on posts"
+            sub="Hover or tap for breakdown"
             color="#F59E0B"
             icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>}
+            tooltip={
+              <>
+                <div className="adm-dash-pop-row">
+                  <span><Heart size={14} color="#EF4444" /> Appreciate</span>
+                  <b>{rs.totalAppreciate ?? 0}</b>
+                </div>
+                <div className="adm-dash-pop-row">
+                  <span><Sparkles size={14} color="#F59E0B" /> Helpful</span>
+                  <b>{rs.totalHelpful ?? 0}</b>
+                </div>
+                <div className="adm-dash-pop-row">
+                  <span><CircleCheck size={14} color="#22C55E" /> Learned</span>
+                  <b>{rs.totalLearned ?? 0}</b>
+                </div>
+              </>
+            }
           />
         </div>
         <DashboardCharts skillPosts={skillPosts} identityUsers={identityUsers} />
-
-        {/* Platform Growth Chart */}
-        <div className="adm-dash-section" style={{ marginBottom: '1.25rem' }}>
-          <div className="adm-dash-section-header">
-            <span className="adm-dash-section-title">Platform Growth</span>
-            <button className="adm-dash-section-link" onClick={() => navigate('/admin/analytics')}>View Analytics →</button>
-          </div>
-          {analytics === null && chartData === null ? (
-            <div className="adm-dash-empty">No analytics data available</div>
-          ) : (
-            <SimpleBarChart data={chartData} />
-          )}
-        </div>
 
         {/* Recent Users */}
         <div className="adm-dash-section">
@@ -477,14 +525,15 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody>
-              {loadingUsers ? <LoadingRow cols={4} /> : recentUsers.length === 0 ? <EmptyRow cols={4} /> : recentUsers.map((u, i) => (
-                <tr key={u._id ?? u.id ?? i}>
-                  <td style={{ fontWeight: 500, color: 'rgba(240,235,248,0.9)' }}>{u.name ?? u.username ?? '—'}</td>
-                  <td>{u.email ?? '—'}</td>
-                  <td>{formatDate(u.createdAt ?? u.joinedAt)}</td>
-                  <td><StatusTag status={u.status ?? u.accountStatus ?? 'active'} /></td>
-                </tr>
-              ))}
+              {loadingUsers ? <LoadingRow cols={4} /> : recentUsers.length === 0 ? <EmptyRow cols={4} /> :
+                recentUsers.map((u, i) => (
+                  <tr key={u.userId ?? u._id ?? u.id ?? i}>
+                    <td style={{ fontWeight: 500 }}>{u.name ?? u.username ?? '—'}</td>
+                    <td>{u.email ?? '—'}</td>
+                    <td>{formatDate(u.createdAt ?? u.joinedAt)}</td>
+                    <td><StatusTag status={u.status ?? u.accountStatus ?? 'active'} /></td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
@@ -505,16 +554,17 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody>
-              {loadingPosts ? <LoadingRow cols={4} /> : recentPosts.length === 0 ? <EmptyRow cols={4} /> : recentPosts.map((p, i) => (
-                <tr key={p._id ?? p.id ?? i}>
-                  <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {p.content ?? p.caption ?? p.text ?? '—'}
-                  </td>
-                  <td>{p.author?.name ?? p.author?.username ?? p.userId ?? '—'}</td>
-                  <td>{formatDate(p.createdAt)}</td>
-                  <td><StatusTag status={p.status ?? 'active'} /></td>
-                </tr>
-              ))}
+              {loadingPosts ? <LoadingRow cols={4} /> : recentPosts.length === 0 ? <EmptyRow cols={4} /> :
+                recentPosts.map((p, i) => (
+                  <tr key={p.id ?? p._id ?? i}>
+                    <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {p.content ?? p.caption ?? p.text ?? '—'}
+                    </td>
+                    <td>{p.userName ?? p.author?.name ?? '—'}</td>
+                    <td>{formatDate(p.createdAt)}</td>
+                    <td><PostStatusTag status={p.moderationStatus} /></td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>

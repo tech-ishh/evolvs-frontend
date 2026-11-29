@@ -136,16 +136,44 @@ export const adminService = {
   },
   async getPostsBySkill() {
     try {
-      return await request('/api/admin/dashboard/posts-by-skill');
-    } catch {
+      return await request('/api/admin/dashboard/skill-post-summary');
+    } catch (err) {
+      console.error('getPostsBySkill failed:', err);
+      return null;
+    }
+  },
+
+  async getReactionSummary() {
+    try {
+      return await request('/api/admin/dashboard/reaction-summary');
+    } catch (err) {
+      console.error('getReactionSummary failed:', err);
+      return null;
+    }
+  },
+  async getLatestUsers() {
+    try {
+      return await request('/api/admin/users/latest');
+    } catch (err) {
+      console.error('getLatestUsers failed:', err);
+      return null;
+    }
+  },
+
+  async getLatestPosts() {
+    try {
+      return await request('/api/admin/posts/latest');
+    } catch (err) {
+      console.error('getLatestPosts failed:', err);
       return null;
     }
   },
 
   async getUsersByIdentity() {
     try {
-      return await request('/api/admin/dashboard/users-by-identity');
-    } catch {
+      return await request('/api/admin/dashboard/identity-user-summary');
+    } catch (err) {
+      console.error('getUsersByIdentity failed:', err);
       return null;
     }
   },

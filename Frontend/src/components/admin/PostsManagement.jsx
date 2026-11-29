@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
+import { Heart, Sparkles, CircleCheck } from 'lucide-react';
 
 const baseStyles = `
   .adm-pm-root { color: #F0EBF8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
@@ -77,7 +78,7 @@ const baseStyles = `
   .adm-pm-content-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .adm-pm-media { width: 100%; max-height: 220px; object-fit: contain; border-radius: 10px; margin-bottom: 0.75rem; background: #000; }
     .adm-pm-table-wrap { overflow-x: auto; }
-  .adm-pm-table { min-width: 1080px; }
+  .adm-pm-table { min-width: 1200px; }
   .adm-pm-nowrap { white-space: nowrap; }
   .adm-pm-content-flex { max-width: 260px; min-width: 0; }
   .adm-pm-content-text { min-width: 0; }
@@ -88,7 +89,19 @@ const baseStyles = `
     .adm-pm-search input { color: #211B2B !important; }
   .adm-pm-search input::placeholder { color: #9A92A6 !important; }
   .adm-pm-select { background: #fff !important; color: #211B2B !important; border-color: #E8E3EF !important; }
-  
+  .adm-pm-reactions { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+  .adm-pm-react {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    padding: 0.2rem 0.55rem; border-radius: 20px; font-size: 0.72rem; font-weight: 600;
+    color: #211B2B;
+  }
+  .adm-pm-react svg { flex-shrink: 0; }
+  .adm-pm-react-appreciate { background: rgba(239,68,68,0.10); }
+  .adm-pm-react-appreciate svg { color: #EF4444; }
+  .adm-pm-react-helpful { background: rgba(245,158,11,0.12); }
+  .adm-pm-react-helpful svg { color: #F59E0B; }
+  .adm-pm-react-learned { background: rgba(34,197,94,0.12); }
+  .adm-pm-react-learned svg { color: #22C55E; }
 `;
 
 function formatDate(v) {
@@ -108,9 +121,11 @@ function extractPosts(payload) {
 const getPostId = (p) => p?.id ?? p?._id;
 const isRemoved = (p) => !!p?.deletedAt;
 const getAuthorName = (p) => p?.user?.name || `User #${p?.userId ?? '?'}`;
-const getReactions = (p) =>
-  (p?.reactionCounts?.APPRECIATE ?? 0) + (p?.reactionCounts?.HELPFUL ?? 0);
-
+const getReactionStats = (p) => ({
+  appreciate: p?.reactionCounts?.APPRECIATE ?? 0,
+  helpful: p?.reactionCounts?.HELPFUL ?? 0,
+  learned: p?.learningCount ?? 0,
+});
 // removed (soft-deleted) wins over moderation status
 const getStatusKey = (p) =>
   isRemoved(p) ? 'removed' : (p?.moderation_status ?? p?.status ?? 'unknown').toLowerCase();
@@ -157,6 +172,23 @@ function SkillChips({ skills, max = 2 }) {
   );
 }
 
+function ReactionCell({ post }) {
+  const { appreciate, helpful, learned } = getReactionStats(post);
+  return (
+    <div className="adm-pm-reactions">
+      <span className="adm-pm-react adm-pm-react-appreciate" title="Appreciate">
+        <Heart size={13} /> {appreciate}
+      </span>
+      <span className="adm-pm-react adm-pm-react-helpful" title="Helpful">
+        <Sparkles size={13} /> {helpful}
+      </span>
+      <span className="adm-pm-react adm-pm-react-learned" title="Learned">
+        <CircleCheck size={13} /> {learned}
+      </span>
+    </div>
+  );
+}
+
 function PostThumb({ post }) {
   const img = post?.media?.find((m) => m.mediaType === 'IMAGE');
   if (img) return <img className="adm-pm-thumb" src={img.mediaUrl} alt="" />;
@@ -195,9 +227,7 @@ function PostDetailModal({ post, onClose, onRemove, onRestore }) {
           ['Type', post?.postType ?? '—'],
           ['Visibility', post?.visibility ?? '—'],
           ['Skills', <SkillChips key="sk" skills={post?.skills} max={99} />],
-          ['Appreciate', post?.reactionCounts?.APPRECIATE ?? 0],
-          ['Helpful', post?.reactionCounts?.HELPFUL ?? 0],
-          ['Learning count', post?.learningCount ?? 0],
+          ['Reactions', <ReactionCell key="rc" post={post} />],
           ['Status', <StatusTag key="s" post={post} />],
           ['Created', formatDate(post?.createdAt)],
           ...(removed ? [['Removed on', formatDate(post?.deletedAt)]] : []),
@@ -388,7 +418,7 @@ export default function PostsManagement() {
                       <td className="adm-pm-nowrap"><AuthorCell post={p} /></td>
                       <td className="adm-pm-nowrap"><span className="adm-pm-type">{p.postType ?? '—'}</span></td>
                       <td><SkillChips skills={p.skills} /></td>
-                      <td className="adm-pm-nowrap">♥ {getReactions(p)}</td>
+                      <td className="adm-pm-nowrap"><ReactionCell post={p} /></td>
                       <td className="adm-pm-nowrap">{formatDate(p.createdAt)}</td>
                       <td className="adm-pm-nowrap"><StatusTag post={p} /></td>
                       <td className="adm-pm-nowrap">

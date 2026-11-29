@@ -22,7 +22,7 @@ const STATIC_IDENTITY_USERS = [
   { name: 'Other', value: 6 },
 ];
 
-const COLORS = ['#7C3AED', '#A66DF0', '#C4A0F5', '#22C55E', '#F59E0B', '#38BDF8'];
+const COLORS = ['#7C3AED', '#A66DF0', '#C4A0F5', '#22C55E', '#F59E0B', '#38BDF8', '#EF4444', '#EC4899', '#14B8A6', '#64748B'];
 
 /* ───────────── API → chart rows ─────────────
    Accepts [{ skill, posts }] or { data: [...] }. Adjust the key lists
@@ -55,6 +55,7 @@ const styles = `
 .adm-dc-leg-row b { margin-left: auto; color: #211B2B; }
 .adm-dc-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .adm-dc-pct { color: #81788D; font-size: 0.75rem; min-width: 44px; text-align: right; }
+.adm-dc-legend { max-height: 220px; overflow-y: auto; padding-right: 0.25rem; }
 `;
 
 function SkillPostsChart({ rows }) {
@@ -116,11 +117,11 @@ function IdentityUsersChart({ rows }) {
 /* skillPosts / identityUsers: API responses (or null while the API doesn't exist) */
 export default function DashboardCharts({ skillPosts = null, identityUsers = null }) {
   const skillRows = useMemo(
-    () => toRows(skillPosts, ['skill', 'skillName', 'name', 'label'], ['posts', 'postCount', 'count', 'total']),
+    () => toRows(skillPosts, ['skillName', 'skill', 'name', 'label'], ['totalPosts', 'posts', 'postCount', 'count', 'total']),
     [skillPosts],
   );
   const identityRows = useMemo(
-    () => toRows(identityUsers, ['identity', 'identityName', 'role', 'name', 'label'], ['users', 'userCount', 'count', 'total']),
+    () => toRows(identityUsers, ['identityName', 'identity', 'name', 'label'], ['totalUsers', 'users', 'userCount', 'count', 'total']),
     [identityUsers],
   );
 
