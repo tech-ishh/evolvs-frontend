@@ -131,6 +131,27 @@ export const adminService = {
     }
   },
 
+    async getPerformanceOverview(params = {}) {
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== '')
+    ).toString();
+    try {
+      return await request(`/api/admin/dashboard/performance-overview${query ? `?${query}` : ''}`);
+    } catch (err) {
+      console.error('getPerformanceOverview failed:', err);
+      return null; // page falls back to mock data
+    }
+  },
+
+    async getErrorNotifications() {
+    try {
+      return await request('/api/admin/notifications/errors');
+    } catch (err) {
+      console.error('getErrorNotifications failed:', err);
+      return null;
+    }
+  },
+
   async getApiLogs(params = {}) {
     const qs = new URLSearchParams(params).toString();
     try {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { FileText, Heart, BookOpen, Zap, Download, RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
+import { FileText, Heart, BookOpen, Zap, Download, RefreshCw, TrendingUp, TrendingDown,Users } from 'lucide-react';
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import ApiLogsSection from './ApiLogsSection.jsx';
@@ -203,31 +203,97 @@ const sparkPath = (seed) => {
   return pts.map((y, i) => `${i === 0 ? 'M' : 'L'}${(i / 7) * 125 + 2},${y}`).join(' ');
 };
 
-function LineChart({ series }) {
+function LineChart({ series, range }) {
+  const [hover, setHover] = useState(null);
   const W = 900, H = 280, L = 44, R = 12, T = 12, B = 28;
   const min = 50, max = 100;
   const x = (i) => L + (i / (series.length - 1)) * (W - L - R);
   const y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
   const line = (key) => series.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(p[key])}`).join(' ');
   const area = `${line('current')} L${x(series.length - 1)},${H - B} L${x(0)},${H - B} Z`;
+
+  const unit = range === '3m' || range === '1y' ? 'Month' : 'Day';
+
+  // Finds the nearest point from mouse / finger position
+  const handleMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * W;
+    const i = Math.round(((px - L) / (W - L - R)) * (series.length - 1));
+    setHover(Math.max(0, Math.min(series.length - 1, i)));
+  };
+
+  const p = hover !== null ? series[hover] : null;
+  const diff = p ? +(p.current - p.previous).toFixed(1) : 0;
+  const leftPct = hover !== null ? (x(hover) / W) * 100 : 0;
+
   return (
-    <svg className="perf-svg" viewBox={`0 0 ${W} ${H}`}>
-      <defs>
-        <linearGradient id="perfArea" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#7C3AED" stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      {[50, 75, 100].map((v) => (
-        <g key={v}>
-          <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#EEE9F4" />
-          <text x={L - 10} y={y(v) + 4} textAnchor="end">{v}</text>
-        </g>
-      ))}
-      <path d={area} fill="url(#perfArea)" />
-      <path d={line('previous')} fill="none" stroke="#C9C3D3" strokeWidth="2" strokeDasharray="6 5" />
-      <path d={line('current')} fill="none" stroke="#7C3AED" strokeWidth="3" strokeLinejoin="round" />
-    </svg>
+    <div style={{ position: 'relative' }}>
+      <svg
+        className="perf-svg"
+        viewBox={`0 0 ${W} ${H}`}
+        style={{ touchAction: 'pan-y', cursor: 'crosshair' }}
+        onPointerMove={handleMove}
+        onPointerDown={handleMove}
+        onPointerLeave={() => setHover(null)}
+      >
+        <defs>
+          <linearGradient id="perfArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#7C3AED" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        {[50, 75, 100].map((v) => (
+          <g key={v}>
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#EEE9F4" />
+            <text x={L - 10} y={y(v) + 4} textAnchor="end">{v}</text>
+          </g>
+        ))}
+        <path d={area} fill="url(#perfArea)" />
+        <path d={line('previous')} fill="none" stroke="#C9C3D3" strokeWidth="2" strokeDasharray="6 5" />
+        <path d={line('current')} fill="none" stroke="#7C3AED" strokeWidth="3" strokeLinejoin="round" />
+
+        {p && (
+          <g pointerEvents="none">
+            <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#7C3AED" strokeDasharray="4 4" opacity="0.5" />
+            <circle cx={x(hover)} cy={y(p.previous)} r="5" fill="#fff" stroke="#C9C3D3" strokeWidth="2.5" />
+            <circle cx={x(hover)} cy={y(p.current)} r="6" fill="#fff" stroke="#7C3AED" strokeWidth="3" />
+          </g>
+        )}
+      </svg>
+
+      {p && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: `${leftPct}%`,
+            transform: hover > series.length / 2 ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)',
+            background: '#fff',
+            border: '1px solid #E4D9FB',
+            borderRadius: 12,
+            padding: '0.6rem 0.8rem',
+            boxShadow: '0 8px 24px rgba(124,58,237,0.15)',
+            fontSize: '0.8rem',
+            pointerEvents: 'none',
+            minWidth: 150,
+            zIndex: 5,
+          }}
+        >
+          <div style={{ fontWeight: 700, marginBottom: 6, color: '#1A1523' }}>{unit} {hover + 1}</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, color: '#51485D' }}>
+            <span><i className="perf-dot" style={{ background: '#7C3AED' }} />Current</span>
+            <b style={{ color: '#7C3AED' }}>{p.current}%</b>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, color: '#51485D', marginTop: 3 }}>
+            <span><i className="perf-dot" style={{ background: '#C9C3D3' }} />Previous</span>
+            <b>{p.previous}%</b>
+          </div>
+          <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid #F0ECF4', fontWeight: 700, color: diff >= 0 ? '#1E8A4C' : '#D1304A' }}>
+            {diff >= 0 ? '+' : ''}{diff}% vs previous
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -322,6 +388,23 @@ function Radar({ skills }) {
     </svg>
   );
 }
+// Converts one API block into the { value, change } shape the KPI card uses
+const toKpi = (m, fallback) =>
+  m ? { value: m.totalCount ?? 0, change: m.changePercentage ?? 0 } : fallback;
+
+// Puts real API numbers into the page data. Charts below still use mock data.
+const applyOverview = (base, o) => {
+  if (!o) return base;
+  return {
+    ...base,
+    kpis: {
+      totalPosts: toKpi(o.posts, base.kpis.totalPosts),
+      totalEngagement: toKpi(o.reactions, base.kpis.totalEngagement),
+      learningActivity: toKpi(o.learningContent, base.kpis.learningActivity),
+      totalUsers: toKpi(o.users, { value: 0, change: 0 }),
+    },
+  };
+};
 
 /* ───────────────────────── PAGE ───────────────────────── */
 
@@ -334,17 +417,18 @@ export default function Performance() {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const highlightId = new URLSearchParams(window.location.search).get('logId');
 
-  const load = async () => {
+    const load = async () => {
     setLoading(true);
+    const base = buildMock(period, range);
     try {
-      const params = { period, range, ...(period === 'custom' ? { from, to } : {}) };
-      const res = await adminService.getPerformance?.(params); // optional call
-      const real = res?.data ?? res;
-      setData(real?.kpis ? real : buildMock(period, range));
+      const params = { period, ...(period === 'custom' ? { from, to } : {}) };
+      const res = await adminService.getPerformanceOverview(params);
+      setData(applyOverview(base, res?.data));
     } catch (err) {
       console.error('Performance load failed, using mock data:', err);
-      setData(buildMock(period, range));
+      setData(applyOverview(base, null));
     } finally {
       setLoading(false);
     }
@@ -400,7 +484,7 @@ export default function Performance() {
                 <Kpi icon={<FileText size={20} />} label="Total Posts" value={data.kpis.totalPosts.value} change={data.kpis.totalPosts.change} sparkline={sparkPath(1)} />
                 <Kpi icon={<Heart size={20} />} label="Total Engagement" value={data.kpis.totalEngagement.value} change={data.kpis.totalEngagement.change} sparkline={sparkPath(2)} />
                 <Kpi icon={<BookOpen size={20} />} label="Learning Activity" value={data.kpis.learningActivity.value} change={data.kpis.learningActivity.change} sparkline={sparkPath(3)} />
-                <Kpi icon={<Zap size={20} />} solid label="Growth Score" value={data.kpis.growthScore.value} suffix="/ 100" change={data.kpis.growthScore.change} sparkline={sparkPath(4)} />
+                <Kpi icon={<Users size={20} />} solid label="Total Users" value={data.kpis.totalUsers.value} change={data.kpis.totalUsers.change} sparkline={sparkPath(4)} />
               </div>
 
               {/* Overview chart */}
@@ -420,7 +504,7 @@ export default function Performance() {
                     </div>
                   </div>
                 </div>
-                <LineChart series={data.series} />
+                <LineChart series={data.series} range={range} />
               </div>
 
               {/* Learning activity + engagement */}
@@ -500,7 +584,7 @@ export default function Performance() {
                 </div>
               </div>
 
-              <ApiLogsSection period={period} from={from} to={to} exportRef={exportRef} />
+              <ApiLogsSection period={period} from={from} to={to} exportRef={exportRef} highlightId={highlightId} />
             </>
           )}
         </div>

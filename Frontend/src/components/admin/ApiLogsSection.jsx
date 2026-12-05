@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { adminService } from '../../services/adminService.js';
 
@@ -106,7 +106,7 @@ const styles = `
 .alog-user-id { color: #9A92A6; font-size: 0.76rem; }
 `;
 
-export default function ApiLogsSection({ period, from, to, exportRef }) {
+export default function ApiLogsSection({ period, from, to, exportRef, highlightId }) {
   const [rows, setRows] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1, hasNextPage: false, hasPreviousPage: false });
   const [loading, setLoading] = useState(true);
@@ -211,6 +211,24 @@ export default function ApiLogsSection({ period, from, to, exportRef }) {
     return () => { exportRef.current = null; };
   }, [visible, page, exportRef]);
 
+  // Scroll to the log opened from the notification.
+  // If it is not on this page, keep moving to the next page (max 20) until found.
+  const foundRef = useRef(false);
+
+  useEffect(() => {
+    if (!highlightId || loading || foundRef.current) return;
+
+    const el = document.getElementById(`log-row-${highlightId}`);
+    if (el) {
+      foundRef.current = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (pagination.hasNextPage && page < 20) setPage((p) => p + 1);
+    else foundRef.current = true; // give up, log not found
+  }, [highlightId, loading, visible, page, pagination.hasNextPage]);
+
   const { total, totalPages, hasNextPage, hasPreviousPage } = pagination;
   const firstRow = (page - 1) * PAGE_SIZE + 1;
 
@@ -286,7 +304,13 @@ export default function ApiLogsSection({ period, from, to, exportRef }) {
                 </div>
               </td></tr>
             ) : visible.map((r) => (
-              <tr key={r.id}>
+              <tr
+                key={r.id}
+                id={`log-row-${r.id}`}
+                style={String(r.id) === String(highlightId)
+                  ? { background: 'rgba(239,68,68,0.12)', outline: '1px solid rgba(239,68,68,0.4)' }
+                  : undefined}
+              >
                 <td><span className={`alog-method ${r.method}`}>{r.method}</span></td>
                 <td>
                   <div className="alog-endpoint" title={r.endpoint}>{r.endpoint}</div>

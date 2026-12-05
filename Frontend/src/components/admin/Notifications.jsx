@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+
+import { useState, useEffect, useCallback } from 'react';
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
-
+import { navigate } from '../../utils/navigate.js';
 const styles = `
   .adm-notif-root { color: #F0EBF8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   .adm-notif-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
@@ -41,7 +42,26 @@ const styles = `
   .adm-notif-loading { text-align: center; padding: 2rem; display: flex; align-items: center; justify-content: center; gap: 0.6rem; color: rgba(240,235,248,0.3); font-size: 0.82rem; }
   .adm-notif-spinner { width: 18px; height: 18px; border: 2px solid rgba(170,69,245,0.2); border-top-color: #AA45F5; border-radius: 50%; animation: adm-spin7 0.7s linear infinite; }
   .adm-notif-empty { text-align: center; padding: 2rem; color: rgba(240,235,248,0.3); font-size: 0.82rem; }
+    .adm-notif-section-title { font-size: 0.72rem; font-weight: 700; color: rgba(240,235,248,0.4); text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+  .adm-notif-badge { background: #EF4444; color: #fff; border-radius: 999px; font-size: 0.68rem; padding: 0.1rem 0.5rem; }
+  .adm-notif-err-item { cursor: pointer; background: rgba(239,68,68,0.06); border: 1px solid rgba(239,68,68,0.2); border-radius: 10px; padding: 0.85rem 1rem; transition: background 0.2s, transform 0.15s; position: relative; }
+  .adm-notif-err-item:hover { background: rgba(239,68,68,0.12); transform: translateY(-1px); }
+  .adm-notif-err-item.seen { opacity: 0.6; background: rgba(255,255,255,0.03); border-color: rgba(170,69,245,0.1); }
+  .adm-notif-err-top { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; }
+  .adm-notif-err-code { font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 6px; }
+  .adm-notif-err-code.c4 { background: rgba(245,158,11,0.15); color: #FBBF24; }
+  .adm-notif-err-code.c5 { background: rgba(239,68,68,0.18); color: #FCA5A5; }
+  .adm-notif-dot { width: 8px; height: 8px; border-radius: 50%; background: #EF4444; margin-left: auto; }
+  .adm-notif-err-link { font-size: 0.7rem; color: #AA45F5; margin-top: 0.4rem; }
 `;
+
+const SEEN_KEY = 'evolv_seen_error_notifs';
+const LOGS_ROUTE = '/admin/performance'; // 👈 change if your logs page route is different
+
+const getSeen = () => {
+  try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); }
+  catch { return []; }
+};
 
 function formatDate(v) {
   if (!v) return '';
@@ -68,11 +88,39 @@ export default function Notifications() {
   const [notifs, setNotifs] = useState([]);
   const [loadingNotifs, setLoadingNotifs] = useState(true);
 
+  // NEW: error notifications from logs
+  const [errorNotifs, setErrorNotifs] = useState([]);
+  const [loadingErrors, setLoadingErrors] = useState(true);
+  const [seenIds, setSeenIds] = useState(getSeen());
+
+  const loadErrors = useCallback(async () => {
+    const res = await adminService.getErrorNotifications();
+    setErrorNotifs(extractNotifs(res));
+    setLoadingErrors(false);
+  }, []);
+
   useEffect(() => {
     adminService.getNotifications({ limit: 20 })
       .then((res) => { setNotifs(extractNotifs(res)); setLoadingNotifs(false); })
       .catch(() => setLoadingNotifs(false));
   }, []);
+
+  // NEW: load errors + auto refresh every 30 sec
+  useEffect(() => {
+    loadErrors();
+    const timer = setInterval(loadErrors, 30000);
+    return () => clearInterval(timer);
+  }, [loadErrors]);
+
+  // NEW: click -> mark as seen -> go to logs page
+  const handleErrorClick = (n) => {
+    const updated = Array.from(new Set([...seenIds, n.id]));
+    setSeenIds(updated);
+    localStorage.setItem(SEEN_KEY, JSON.stringify(updated));
+    navigate(`${LOGS_ROUTE}?logId=${n.id}`);
+  };
+
+  const unseenCount = errorNotifs.filter((n) => !seenIds.includes(n.id)).length;
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -85,7 +133,6 @@ export default function Notifications() {
       setSuccess('Notification sent successfully!');
       setTitle('');
       setMessage('');
-      // Refresh list
       const res = await adminService.getNotifications({ limit: 20 });
       setNotifs(extractNotifs(res));
     } catch (ex) {
@@ -101,7 +148,7 @@ export default function Notifications() {
       <AdminLayout pageTitle="Notifications">
         <div className="adm-notif-root">
           <div className="adm-notif-grid">
-            {/* Send Form */}
+            {/* Send Form (unchanged) */}
             <div className="adm-notif-panel">
               <h3 className="adm-notif-panel-title">Send Platform Notification</h3>
               {success && <div className="adm-notif-success">{success}</div>}
@@ -147,9 +194,53 @@ export default function Notifications() {
               </form>
             </div>
 
-            {/* Recent Notifications */}
+            {/* Right panel */}
             <div className="adm-notif-panel">
               <h3 className="adm-notif-panel-title">Recent Notifications</h3>
+
+              {/* NEW: API error alerts */}
+              <div className="adm-notif-section-title">
+                API Error Alerts
+                {unseenCount > 0 && <span className="adm-notif-badge">{unseenCount}</span>}
+              </div>
+
+              {loadingErrors ? (
+                <div className="adm-notif-loading"><div className="adm-notif-spinner" /> Loading…</div>
+              ) : errorNotifs.length === 0 ? (
+                <div className="adm-notif-empty">No API errors 🎉</div>
+              ) : (
+                <div className="adm-notif-list" style={{ marginBottom: '1.5rem' }}>
+                  {errorNotifs.map((n) => {
+                    const seen = seenIds.includes(n.id);
+                    const codeClass = n.statusCode >= 500 ? 'c5' : 'c4';
+                    return (
+                      <div
+                        key={n.id}
+                        className={`adm-notif-err-item ${seen ? 'seen' : ''}`}
+                        onClick={() => handleErrorClick(n)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && handleErrorClick(n)}
+                      >
+                        <div className="adm-notif-err-top">
+                          <span className={`adm-notif-err-code ${codeClass}`}>{n.statusCode}</span>
+                          <span className="adm-notif-item-title" style={{ margin: 0 }}>{n.title}</span>
+                          {!seen && <span className="adm-notif-dot" />}
+                        </div>
+                        <div className="adm-notif-item-body">{n.message}</div>
+                        <div className="adm-notif-item-meta">
+                          <span style={{ color: '#AA45F5', marginRight: '0.5rem' }}>{n.method}</span>
+                          {n.endpoint} · {formatDate(n.createdAt)}
+                        </div>
+                        <div className="adm-notif-err-link">View in logs →</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Existing admin-sent notifications */}
+              <div className="adm-notif-section-title">Sent Notifications</div>
               {loadingNotifs ? (
                 <div className="adm-notif-loading"><div className="adm-notif-spinner" /> Loading…</div>
               ) : notifs.length === 0 ? (
