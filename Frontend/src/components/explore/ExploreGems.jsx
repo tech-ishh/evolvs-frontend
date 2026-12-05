@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import HeroHeader from '../HeroHeader';
-import { fetchRecommendedCreators, connectToCreator } from '../../services/creatorService';
-import './ExploreGems.css';
+import { userProfileService } from '../../services/userProfileService.js';
+import { connectionService } from '../../services/connectionService.js'; import './ExploreGems.css';
 import { profileService } from "../../services/profileService";// ─── Draft key — same key the onboarding flow uses ──────────────────────────
 const DRAFT_KEY = 'evolve-onboarding-draft';
 import { authService } from "../../services/authService";
@@ -58,7 +58,7 @@ function ProfileAppearanceModal({ onClose }) {
   const [interests, setInterests] = useState([]);          // NEW (replaces deriveInterests)
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
- 
+
   useEffect(() => {
     let cancelled = false;
 
@@ -225,10 +225,11 @@ function SkeletonCard() {
   );
 }
 
-// ─── Creator Card ──────────────────────────────────────────────────────────────
-function CreatorCard({ creator, isConnected, onConnect, connectingId }) {
-  const isConnecting = connectingId === creator.id;
 
+const CONNECT_LABEL = { none: 'Connect', pending: 'Requested', incoming: 'Accept', connected: 'Connected' };
+function CreatorCard({ creator, status, onConnect, onViewProfile, connectingId }) {
+  const isConnecting = connectingId === creator.id;
+  const done = status === 'pending' || status === 'connected';
   return (
     <div className="eg-creator-card">
       <div className="eg-creator-avatar-wrap">
@@ -246,48 +247,52 @@ function CreatorCard({ creator, isConnected, onConnect, connectingId }) {
         </div>
       </div>
 
-      <p className="eg-creator-username">@{creator.username}</p>
+      <p className="eg-creator-username">{creator.username ? `@${creator.username}` : creator.displayName}</p>
       <p className="eg-creator-domain">{creator.domain}</p>
 
-      <button
-        className={`eg-connect-btn ${isConnected ? 'connected' : ''} ${isConnecting ? 'loading' : ''}`}
-        onClick={() => onConnect(creator.id)}
-        disabled={isConnected || isConnecting}
-        aria-label={
-          isConnected
-            ? `Connected with ${creator.displayName}`
-            : `Connect with ${creator.displayName}`
-        }
-      >
-        {isConnecting ? (
-          <span className="eg-btn-spinner" />
-        ) : isConnected ? (
-          <>Connected <span className="eg-check">✓</span></>
-        ) : (
-          <>Connect <span className="eg-arrow">→</span></>
-        )}
-      </button>
+      {creator.matched?.length > 0 && (
+        <div className="eg-match-row">
+          {creator.matched.map((m) => <span key={m} className="eg-match-chip">{m}</span>)}
+        </div>
+      )}
+
+      <div className="eg-card-actions">
+        <button
+          type="button"
+          className={`eg-connect-btn ${done ? 'connected' : ''} ${isConnecting ? 'loading' : ''}`}
+          onClick={() => onConnect(creator)}
+          disabled={done || isConnecting}
+          aria-label={`${CONNECT_LABEL[status]} ${creator.displayName}`}
+        >
+          {isConnecting ? (
+            <span className="eg-btn-spinner" />
+          ) : status === 'connected' ? (
+            <>Connected <span className="eg-check">✓</span></>
+          ) : status === 'pending' ? (
+            <>Requested <span className="eg-check">✓</span></>
+          ) : (
+            <>{CONNECT_LABEL[status]} <span className="eg-arrow">→</span></>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className="eg-view-btn"
+          onClick={() => onViewProfile(creator.id)}
+          aria-label={`View ${creator.displayName}'s profile`}
+        >
+          View Profile
+        </button>
+      </div>
     </div>
   );
 }
 
-// ─── Empty State ───────────────────────────────────────────────────────────────
-function EmptyState() {
+function SectionEmpty({ message }) {
   return (
     <div className="eg-empty-state">
       <div className="eg-empty-icon">💎</div>
-      <h3 className="eg-empty-title">No gems found yet.</h3>
-      <p className="eg-empty-sub">Try adding more interests to discover more people.</p>
-      <a
-        href="/onboarding"
-        className="eg-btn-primary eg-empty-cta"
-        onClick={(e) => {
-          e.preventDefault();
-          navigate('/onboarding');
-        }}
-      >
-        Update Interests →
-      </a>
+      <p className="eg-empty-sub">{message}</p>
     </div>
   );
 }
@@ -308,8 +313,8 @@ function getCardsPerView(viewportEl) {
 }
 
 // ─── Horizontal Creator Slider ─────────────────────────────────────────────────
-function CreatorSlider({ creators, connectedIds, onConnect, connectingId }) {
-  const [startIndex, setStartIndex] = useState(0);
+function CreatorSlider({ creators, statusMap, onConnect, onViewProfile, connectingId }) {
+    const [startIndex, setStartIndex] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const viewportRef = useRef(null);
 
@@ -371,8 +376,9 @@ function CreatorSlider({ creators, connectedIds, onConnect, connectingId }) {
             >
               <CreatorCard
                 creator={creator}
-                isConnected={connectedIds.has(creator.id)}
+                status={statusMap[String(creator.id)]?.status ?? 'none'}
                 onConnect={onConnect}
+                onViewProfile={onViewProfile}
                 connectingId={connectingId}
               />
             </div>
@@ -397,75 +403,131 @@ function CreatorSlider({ creators, connectedIds, onConnect, connectingId }) {
 export default function ExploreGems() {
   const [profile] = useState(loadProfile);
   const [interests] = useState(() => deriveInterests(loadProfile()));
-  const [creators, setCreators] = useState([]);
+
+  const [skillPeople, setSkillPeople] = useState([]);
+  const [curiosityPeople, setCuriosityPeople] = useState([]);
+  const [skillMsg, setSkillMsg] = useState('');
+  const [curiosityMsg, setCuriosityMsg] = useState('');
+  const [statusMap, setStatusMap] = useState({}); // userId -> { status, connectionId }
   const [loading, setLoading] = useState(true);
-  const [connectedIds, setConnectedIds] = useState(new Set());
+  const [error, setError] = useState('');
   const [connectingId, setConnectingId] = useState(null);
   const [showAppearanceModal, setShowAppearanceModal] = useState(false);
 
-  const handleSkip = useCallback(() => {
-    navigate('/home');
+  const handleSkip = useCallback(() => navigate('/home'), []);
+
+  const openProfile = useCallback((id) => {
+    navigate(`/profile/${id}`);
+    window.dispatchEvent(new Event('navigated'));
   }, []);
 
-  // Fetch creators on mount
+  // Load both suggestion lists + my connection statuses
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    const authUser = authService.getCurrentUser();
+    const me = authUser?.id ?? authUser?.userId ?? authUser?._id ?? null;
 
-    fetchRecommendedCreators(interests, 10).then((data) => {
-      if (!cancelled) {
-        setCreators(data);
-        setLoading(false);
+    (async () => {
+      setLoading(true);
+      setError('');
+
+      const [s, c, map] = await Promise.all([
+        userProfileService.getSuggestions('skills').catch(() => null),
+        userProfileService.getSuggestions('curiosities').catch(() => null),
+        connectionService.getConnectionMap(me).catch(() => new Map()),
+      ]);
+      if (cancelled) return;
+
+      const notMe = (p) => String(p.id) !== String(me);
+      const skills = (s?.people ?? []).filter(notMe);
+      const skillIds = new Set(skills.map((p) => String(p.id)));
+      // a person already shown under "skills" is not repeated under "curiosities"
+      const curiosities = (c?.people ?? [])
+        .filter(notMe)
+        .filter((p) => !skillIds.has(String(p.id)));
+
+      setSkillPeople(skills);
+      setCuriosityPeople(curiosities);
+      setSkillMsg(s?.message || '');
+      setCuriosityMsg(c?.message || '');
+      setStatusMap(Object.fromEntries(map));
+      if (s === null && c === null) {
+        setError('Could not load suggestions. Check that the backend is running.');
       }
-    });
+      setLoading(false);
+    })();
 
     return () => { cancelled = true; };
-  }, [interests]); // interests is stable (derived once from localStorage)
+  }, []);
 
-  const handleConnect = useCallback(async (creatorId) => {
-    if (connectedIds.has(creatorId) || connectingId) return;
+  const handleConnect = useCallback(async (person) => {
+    if (connectingId) return;
+    const key = String(person.id);
+    const cur = statusMap[key] ?? { status: 'none', connectionId: null };
 
-    setConnectingId(creatorId);
+    setConnectingId(person.id);
     try {
-      await connectToCreator(creatorId);
-      setConnectedIds((prev) => new Set([...prev, creatorId]));
-    } catch {
-      // Silently fail — a toast/error system can be wired here later
+      if (cur.status === 'none') {
+        try {
+          await connectionService.sendConnectionRequest(person.id);
+        } catch (err) {
+          if (err.status !== 409) throw err; // 409 = request already exists
+        }
+        setStatusMap((p) => ({ ...p, [key]: { ...cur, status: 'pending' } }));
+      } else if (cur.status === 'incoming' && cur.connectionId != null) {
+        await connectionService.acceptConnectionRequest(cur.connectionId);
+        setStatusMap((p) => ({ ...p, [key]: { ...cur, status: 'connected' } }));
+      }
+    } catch (err) {
+      console.warn('[ExploreGems] connect failed:', err.message);
     } finally {
       setConnectingId(null);
     }
-  }, [connectedIds, connectingId]);
+  }, [connectingId, statusMap]);
 
   const SKELETON_COUNT = 5;
+
+  const renderSection = (title, sub, people, emptyText) => (
+    <div className="eg-suggest-section">
+      <div className="eg-section-header">
+        <h2 className="eg-section-title">{title}</h2>
+        <p className="eg-section-sub">{sub}</p>
+      </div>
+
+      {loading ? (
+        <div className="eg-slider-skeleton" aria-busy="true" aria-label="Loading people">
+          {Array.from({ length: SKELETON_COUNT }, (_, i) => <SkeletonCard key={i} />)}
+        </div>
+      ) : people.length === 0 ? (
+        <SectionEmpty message={emptyText} />
+      ) : (
+        <CreatorSlider
+          creators={people}
+          statusMap={statusMap}
+          onConnect={handleConnect}
+          onViewProfile={openProfile}
+          connectingId={connectingId}
+        />
+      )}
+    </div>
+  );
 
   return (
     <main className="eg-page" role="main">
       <section className="eg-frame" aria-label="Explore The Gems">
-
-        {/* Reuse existing EVOLV navbar */}
         <HeroHeader />
 
-        {/* ─── Hero section ─────────────────────────────────────────────── */}
         <div className="eg-hero">
           <div className="eg-hero-left">
             <span className="eg-eyebrow">DISCOVER PEOPLE</span>
-            <h1 className="eg-hero-heading">
-              EXPLORE THE GEMS
-            </h1>
-            <p className="eg-hero-sub">
-              Discover people who share your interests, skills, and passion.
-            </p>
+            <h1 className="eg-hero-heading">EXPLORE THE GEMS</h1>
+            <p className="eg-hero-sub">Discover people who share your interests, skills, and passion.</p>
           </div>
 
           <div className="eg-hero-right">
-            <button
-              type="button"
-              className="eg-skip-btn"
-              onClick={handleSkip}
-            >
+            <button type="button" className="eg-skip-btn" onClick={handleSkip}>
               Skip for now <span aria-hidden="true">→</span>
             </button>
-
             <button
               type="button"
               className="eg-profile-appearance-btn"
@@ -477,52 +539,36 @@ export default function ExploreGems() {
           </div>
         </div>
 
-        {/* ─── Interests strip ──────────────────────────────────────────── */}
         {interests.length > 0 && (
           <div className="eg-interests-strip">
             <span className="eg-interests-label">Based on your interests</span>
             <div className="eg-interests-pills" role="list" aria-label="Your selected interests">
               {interests.map((interest) => (
-                <span key={interest} className="eg-interest-pill" role="listitem">
-                  {interest}
-                </span>
+                <span key={interest} className="eg-interest-pill" role="listitem">{interest}</span>
               ))}
             </div>
           </div>
         )}
 
-        {/* ─── White content card ────────────────────────────────────────── */}
         <div className="eg-content-card">
+          {error && <p role="alert" className="eg-error-note">{error}</p>}
 
-          {/* Section heading */}
-          <div className="eg-section-header">
-            <h2 className="eg-section-title">People You Might Connect With</h2>
-            <p className="eg-section-sub">
-              Creators selected based on your interests and skills.
-            </p>
-          </div>
+          {renderSection(
+            'People With Your Skills',
+            'Members who share the skills you picked.',
+            skillPeople,
+            skillMsg || 'Add skills to your profile to get suggestions.'
+          )}
 
-          {/* Creator slider */}
-          {loading ? (
-            <div className="eg-slider-skeleton" aria-busy="true" aria-label="Loading creators">
-              {Array.from({ length: SKELETON_COUNT }, (_, i) => (
-                <SkeletonCard key={i} />
-              ))}
-            </div>
-          ) : creators.length === 0 ? (
-            <EmptyState />
-          ) : (
-            <CreatorSlider
-              creators={creators}
-              connectedIds={connectedIds}
-              onConnect={handleConnect}
-              connectingId={connectingId}
-            />
+          {renderSection(
+            'People Curious About What You Are',
+            'Members who share your curiosities.',
+            curiosityPeople,
+            curiosityMsg || 'Add curiosities to your profile to get suggestions.'
           )}
         </div>
       </section>
 
-      {/* Profile Appearance Modal */}
       {showAppearanceModal && (
         <ProfileAppearanceModal
           profile={profile}

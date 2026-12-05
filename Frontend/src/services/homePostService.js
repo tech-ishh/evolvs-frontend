@@ -597,6 +597,22 @@ export const homePostService = {
       return 0;
     }
   },
+    // GET /api/posts/trending
+  // Response: { success, data: { mostAppreciated: [], mostLearned: [], mostHelpful: [] } }
+  async getTrendingPosts() {
+    try {
+      const result = await request('/api/posts/trending', { method: 'GET' });
+      const d = result?.data ?? {};
+      return {
+        mostAppreciated: Array.isArray(d.mostAppreciated) ? d.mostAppreciated : [],
+        mostLearned: Array.isArray(d.mostLearned) ? d.mostLearned : [],
+        mostHelpful: Array.isArray(d.mostHelpful) ? d.mostHelpful : [],
+      };
+    } catch (err) {
+      console.warn('[homePostService] GET trending failed:', err.message);
+      return { mostAppreciated: [], mostLearned: [], mostHelpful: [] };
+    }
+  },
   // ── Your Growth: learning skill stats ─────────────────────────────────────
   /**
    * GET /api/posts/learning/skill-stats

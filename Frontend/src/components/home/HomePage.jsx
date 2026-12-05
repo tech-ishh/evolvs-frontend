@@ -1197,7 +1197,7 @@ function DocumentCard({ post, onOpen }) {
 // FEED POST
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-function FeedPost({ post, onLike, onSave, onFollow, onAppreciate, onHelpful, onLearned, onDiscuss }) {
+function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate, onHelpful, onLearned, onDiscuss }) {
   const [showMenu, setShowMenu] = useState(false);
 
   const [activeActionTooltip, setActiveActionTooltip] = useState('');
@@ -1296,6 +1296,13 @@ function FeedPost({ post, onLike, onSave, onFollow, onAppreciate, onHelpful, onL
           </div>
         </div>
         <div className="hp-post-header-right">
+          {isMostLearned && (
+            <span className="hp-trend-badge" title="One of the most learned posts">
+              <CheckCircle2 size={13} aria-hidden="true" />
+              Most Learned
+            </span>
+          )}
+
           {!isOwnPost && (() => {
             const status = post.connectionStatus ?? 'none';
 
@@ -3268,6 +3275,7 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [mostLearnedIds, setMostLearnedIds] = useState(() => new Set());
 
   const feedScrollRef = useRef(null);
   const sentinelRef = useRef(null);
@@ -3416,6 +3424,16 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
     loadFeed();
     return () => { cancelled = true; };
   }, [enrichPosts, reloadKey]);
+
+  // ── Trending: which posts are "Most Learned" ──
+  useEffect(() => {
+    let cancelled = false;
+    homePostService.getTrendingPosts().then(({ mostLearned }) => {
+      if (cancelled) return;
+      setMostLearnedIds(new Set(mostLearned.map((p) => String(p.id))));
+    });
+    return () => { cancelled = true; };
+  }, [reloadKey]);
 
   // ── Next pages (cursor-based) ──
   const loadMore = useCallback(async () => {
@@ -4040,6 +4058,7 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
             <FeedPost
               key={post.id}
               post={post}
+              isMostLearned={mostLearnedIds.has(String(post.id))}
               onLike={handleLike}
               onSave={handleSave}
               onFollow={handleFollow}

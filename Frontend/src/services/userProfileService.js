@@ -7,6 +7,31 @@ const getToken = () =>
 const PROFILE_ENDPOINT = (id) => `/api/profile/${id}/complete`;
 const CONNECTIONS_COUNT_ENDPOINT = null;
 
+const SUGGESTION_ENDPOINT = {
+  skills: '/api/skills/suggestions/skills',
+  curiosities: '/api/skills/suggestions/curiosities',
+};
+
+// Turns one suggestion row into the shape the card uses
+function normaliseSuggestion(row) {
+  const u = row?.user ?? row ?? {};
+  const shared = toNames(
+    firstArray(row, [
+      'commonSkills', 'matchedSkills', 'sharedSkills', 'skills',
+      'commonCuriosities', 'matchedCuriosities', 'sharedCuriosities', 'curiosities',
+    ])
+  );
+  return {
+    id: u.id ?? u.userId ?? row?.userId ?? null,
+    displayName: u.fullName ?? u.name ?? u.username ?? 'User',
+    username: u.username ?? '',
+    profileImage: u.avatarUrl ?? u.avatar ?? u.profileImage ?? '',
+    domain:
+      u.primaryRole ?? u.role ?? u.identity?.name ?? u.identityType?.name ??
+      shared[0] ?? 'Community Member',
+    matched: shared.slice(0, 3),
+  };
+}
 async function request(path) {
   const token = getToken();
   const res = await fetch(`${API_BASE_URL}${path}`, {
@@ -147,5 +172,16 @@ export const userProfileService = {
       people,
     };
   },
+    /** kind = 'skills' | 'curiosities' */
+  async getSuggestions(kind, page = 1, limit = 10) {
+    const raw = await request(`${SUGGESTION_ENDPOINT[kind]}?page=${page}&limit=${limit}`);
+    const rows = Array.isArray(raw) ? raw : raw?.data ?? [];
+    return {
+      message: raw?.message ?? '',
+      people: rows.map(normaliseSuggestion).filter((p) => p.id != null),
+    };
+  },
 };
+
+
 
