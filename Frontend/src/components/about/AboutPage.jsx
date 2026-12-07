@@ -1,9 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, LogIn, UserPlus, Play, Sparkles, Users, Target,
   BookOpen, Share2, Compass, ArrowUpRight,
 } from 'lucide-react';
 import { navigate } from '../../utils/navigate.js';
+import { aboutUsService } from '../../services/aboutUsService.js';
 import './AboutPage.css';
 
 /* ───────── VIDEO SETTINGS: change only this block ───────── */
@@ -14,12 +15,17 @@ const VIDEO = {
   youtubeId: 'YOUR_YOUTUBE_VIDEO_ID',   // for 'youtube': e.g. 'dQw4w9WgXcQ'
 };
 
-const STATS = [
-  { value: '10K+', label: 'Learners' },
-  { value: '50+', label: 'Skill areas' },
-  { value: '1M+', label: 'Reactions shared' },
-  { value: '100%', label: 'Made in India' },
+const STAT_BOXES = [
+  { key: 'users', label: 'Total users' },
+  { key: 'skills', label: 'Total skills' },
+  { key: 'reactions', label: 'Total reactions' },
+  { key: 'posts', label: 'Total posts' },
 ];
+
+const formatCount = (n) =>
+  n == null
+    ? '–'
+    : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 
 const STEPS = [
   { Icon: Compass, title: 'Discover', text: 'Pick the skills you can do, are learning, or are curious about.' },
@@ -56,7 +62,7 @@ function AboutVideo() {
   const handlePlay = () => {
     const v = videoRef.current;
     if (!v) return;
-    v.play().catch(() => {});
+    v.play().catch(() => { });
   };
 
   return (
@@ -94,7 +100,19 @@ function AboutVideo() {
   );
 }
 
+
 export default function AboutPage() {
+  const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    aboutUsService.getStats()
+      .then((s) => { if (!cancelled) setStats(s); })
+      .catch((err) => console.warn('[AboutPage] stats failed:', err.message))
+      .finally(() => { if (!cancelled) setStatsLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
   return (
     <div className="ab-page">
       <div className="ab-frame">
@@ -135,10 +153,12 @@ export default function AboutPage() {
 
         {/* Stats */}
         <section className="ab-stats">
-          {STATS.map((s) => (
-            <div className="ab-stat" key={s.label}>
-              <span className="ab-stat-value">{s.value}</span>
-              <span className="ab-stat-label">{s.label}</span>
+          {STAT_BOXES.map(({ key, label }) => (
+            <div className="ab-stat" key={key}>
+              <span className="ab-stat-value">
+                {statsLoading ? '…' : formatCount(stats?.[key])}
+              </span>
+              <span className="ab-stat-label">{label}</span>
             </div>
           ))}
         </section>

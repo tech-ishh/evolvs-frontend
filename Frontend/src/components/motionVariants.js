@@ -1,8 +1,6 @@
 /**
  * Reusable Framer Motion Variants & Animation Utilities
  * Professional skill-based social platform motion system.
- * 
- * Strict Easing: Smooth cubic-bezier curves (no childish bouncing)
  * Hierarchy: SKILLS → PEOPLE → CONTENT → CONNECTION
  */
 
