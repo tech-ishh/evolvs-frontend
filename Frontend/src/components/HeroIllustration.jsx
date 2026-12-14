@@ -124,6 +124,10 @@ export default function HeroIllustration() {
     setUserHoveredSkill(null);
     setActiveSkill(null);
   };
+  const lite = isMobile || isZoomed;
+
+  const layerStyle = (layer) =>
+    lite ? undefined : { transform: `translate3d(${layer.x}px, ${layer.y}px, 0)` };
 
   return (
     <motion.div
@@ -140,18 +144,18 @@ export default function HeroIllustration() {
           style={
             isMobile
               ? {
-                  width: DESIGN_W,
-                  height: DESIGN_H,
-                  aspectRatio: 'auto',
-                  transform: `scale(${scale})`,
-                  transformOrigin: 'top left',
-                }
+                width: DESIGN_W,
+                height: DESIGN_H,
+                aspectRatio: 'auto',
+                transform: `scale(${scale})`,
+                transformOrigin: 'top left',
+              }
               : undefined
           }
         >
           <div
             className="stage-svg-wrapper"
-            style={{ transform: `translate3d(${parallax.layer3.x}px, ${parallax.layer3.y}px, 0)` }}
+            style={layerStyle(parallax.layer3)}
           >
             <svg
               className="hero-main-svg"
@@ -169,7 +173,9 @@ export default function HeroIllustration() {
           <div
             className="stage-center-card-anchor"
             style={{
-              transform: `translate3d(calc(-50% + ${parallax.layer4.x}px), calc(-50% + ${parallax.layer4.y}px), 0)`,
+              transform: lite
+                ? 'translate(-50%, -50%)'
+                : `translate3d(calc(-50% + ${parallax.layer4.x}px), calc(-50% + ${parallax.layer4.y}px), 0)`,
             }}
           >
             <SkillSynergyCard
@@ -182,7 +188,7 @@ export default function HeroIllustration() {
 
           <div
             className="stage-labels-layer"
-            style={{ transform: `translate3d(${parallax.layer2.x}px, ${parallax.layer2.y}px, 0)` }}
+            style={layerStyle(parallax.layer2)}
           >
             {SKILL_ITEMS.map((item) => (
               <div
@@ -205,7 +211,7 @@ export default function HeroIllustration() {
 
           <div
             className="stage-social-layer"
-            style={{ transform: `translate3d(${parallax.layer5.x}px, ${parallax.layer5.y}px, 0)` }}
+            style={layerStyle(parallax.layer5)}
           >
             <div className="stage-reaction-anchor stage-reaction-left"><FollowerCounter /></div>
             <div className="stage-reaction-anchor stage-reaction-right"><SocialReaction /></div>
@@ -247,6 +253,16 @@ export default function HeroIllustration() {
           .hero-stage-scaler { overflow: hidden; }
           .hero-desktop-stage .stage-svg-wrapper { left: 0 !important; top: 0 !important; width: 1020px !important; height: 530px !important; }
           .hero-desktop-stage .hero-main-svg { width: 1020px !important; height: 530px !important; max-width: none !important; }
+          .hero-desktop-stage *,
+.hero-desktop-stage *::before,
+.hero-desktop-stage *::after {
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+}
         }
       `}</style>
     </motion.div>

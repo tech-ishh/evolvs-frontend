@@ -1319,11 +1319,11 @@ function SettingsModal({ onClose }) {
                 <ChevronRight size={14} className="pp-settings-item-arrow" aria-hidden="true" />
               </button>
               {/* theme  */}
-              <button type="button" className="pp-settings-item" onClick={() => setView('theme')}>
+              {/* <button type="button" className="pp-settings-item" onClick={() => setView('theme')}>
                 <span className="pp-settings-item-icon"><Palette size={18} aria-hidden="true" /></span>
                 <span className="pp-settings-item-label">Theme</span>
                 <ChevronRight size={14} className="pp-settings-item-arrow" aria-hidden="true" />
-              </button>
+              </button> */}
               {/* Help */}
               <button
                 type="button"
