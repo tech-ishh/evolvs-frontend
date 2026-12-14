@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Play, Grid3x3, Film, FileText } from 'lucide-react';
+import { ArrowLeft, Play, Grid3x3, Film, FileText, GraduationCap } from 'lucide-react';
 import { authService } from '../../services/authService.js';
 import { homePostService } from '../../services/homePostService.js';
 import { connectionService } from '../../services/connectionService.js';
-import { userProfileService } from '../../services/userProfileService.js';
+import { userProfileService, formatGender } from '../../services/userProfileService.js';
 import './Userprofilepage.css';
 import { navigate as go } from '../../utils/navigate.js';
 
@@ -75,12 +75,13 @@ export default function UserProfilePage() {
 
     (async () => {
       try {
-        const [profRes, rawPosts, map, connCount, details] = await Promise.all([
+        const [profRes, rawPosts, map, connCount, details, college] = await Promise.all([
           userProfileService.getUserProfile(userId).catch(() => null),
           userProfileService.getUserPosts(userId).catch(() => []),
           connectionService.getConnectionMap(me).catch(() => new Map()),
           userProfileService.getConnectionsCount(userId).catch(() => null),
           userProfileService.getProfileDetails(userId).catch(() => null),
+          userProfileService.getUserCollege(userId).catch(() => null),
         ]);
         if (cancelled) return;
 
@@ -122,6 +123,7 @@ export default function UserProfilePage() {
 
         const prof = {
           ...base,
+          college,
           field: details?.primaryRole ?? base.field,
           connectionsCount: connCount ?? base.connectionsCount ?? null,
           roles: details?.roles ?? [],
@@ -251,11 +253,20 @@ export default function UserProfilePage() {
             {/* Name / bio */}
             <section className="up-info">
               <h2 className="up-name">{profile.name}</h2>
-              <p className="up-field">{profile.field}</p>
+              <p className="up-field">
+                {profile.field}
+                {formatGender(profile.gender) && ` · ${formatGender(profile.gender)}`}
+              </p>
               {profile.roles?.length > 1 && (
                 <div className="up-skills-row">
                   {profile.roles.map((r) => <span key={r} className="up-skill">{r}</span>)}
                 </div>
+              )}
+              {profile.college?.name && (
+                <p className="up-field" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <GraduationCap size={14} aria-hidden="true" />
+                  {profile.college.name}
+                </p>
               )}
               {profile.bio && <p className="up-bio">{profile.bio}</p>}
             </section>

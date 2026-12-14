@@ -15,23 +15,21 @@ export default function SocialReaction({ className = '', style = {} }) {
   const [isReacting, setIsReacting] = useState(false);
 
   useEffect(() => {
-    const prefersReducedMotion =
-      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
 
-    // Trigger an occasional subtle social reaction (every 10 seconds)
+    let timer;
     const interval = setInterval(() => {
       setIsReacting(true);
-      setCount((prev) => (prev === 128 ? 129 : 128));
-
-      const timer = setTimeout(() => {
-        setIsReacting(false);
-      }, 300);
-
-      return () => clearTimeout(timer);
+      setCount((p) => (p === 128 ? 129 : 128));
+      clearTimeout(timer);
+      timer = setTimeout(() => setIsReacting(false), 300);
     }, 10000);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timer);
+    };
   }, []);
 
   return (

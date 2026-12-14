@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut,
-  Heart, Sparkles, CheckCircle2, MessageCircle, Trash2,
+  Heart, Sparkles, CheckCircle2, MessageCircle, Trash2, Share2
 } from 'lucide-react';
 import { authService } from '../../services/authService.js';
 import { attachReactionData, getPostLearned } from '../../services/reactionTotals.js';
@@ -9,6 +9,8 @@ import { homePostService } from '../../services/homePostService.js';
 import { navigate } from '../../utils/navigate.js';
 import CommentPanel from '../shared/CommentPanel.jsx';
 import { takeListPosts, clearListPosts } from '../../utils/listPosts.js';
+import ShareSheet from '../shared/ShareSheet.jsx';
+import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import "../image/ImageViewerPage.css"
 
 const isImage = (p) => p.media?.type === 'image' && p.media?.src;
@@ -36,6 +38,7 @@ export default function ImageViewerPage() {
   const [deleteError, setDeleteError] = useState('');
   const pending = useRef(new Set());
   const postsRef = useRef([]);
+  const [sharePostId, setSharePostId] = useState(null);
   useEffect(() => { postsRef.current = posts; }, [posts]);
   // Load feed + my posts, keep only images
   useEffect(() => {
@@ -61,8 +64,9 @@ export default function ImageViewerPage() {
           list = [...map.values()];
         }
 
-        // real reaction counts + comment counts
-        const withReactions = await attachReactionData(list);
+        // real usernames + reaction counts + comment counts
+        const named = await homePostService.resolveCreatorNames(list);
+        const withReactions = await attachReactionData(named);
         const withCounts = await homePostService
           .attachCommentCounts(withReactions)
           .catch(() => withReactions);
@@ -239,14 +243,19 @@ export default function ImageViewerPage() {
           {/* ── Image area ── */}
           <div className="iv-stage">
             <div className={`iv-scroll ${zoomed ? 'zoomed' : ''}`}>
-              <img
-                key={post.id}
-                src={post.media.src}
-                alt={post.caption || 'Post image'}
-                className={`iv-img ${zoomed ? 'zoomed' : ''}`}
-                onClick={() => setZoomed((z) => !z)}
-                draggable={false}
-              />
+              <DoubleTapArea
+                style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}
+                onSingleTap={() => setZoomed((z) => !z)}
+                onDoubleTap={() => { if (!post.appreciated) toggleReaction(post.id, 'APPRECIATE'); }}
+              >
+                <img
+                  key={post.id}
+                  src={post.media.src}
+                  alt={post.caption || 'Post image'}
+                  className={`iv-img ${zoomed ? 'zoomed' : ''}`}
+                  draggable={false}
+                />
+              </DoubleTapArea>
             </div>
 
             {index > 0 && (
@@ -312,6 +321,10 @@ export default function ImageViewerPage() {
                 <MessageCircle size={20} />
                 <strong>{fmt(post.comments)}</strong><span>Discuss</span>
               </button>
+              <button className="iv-act" onClick={() => setSharePostId(String(post.id))}>
+                <Share2 size={20} />
+                <strong>&nbsp;</strong><span>Share</span>
+              </button>
 
             </div>
             {isOwner && (
@@ -363,6 +376,9 @@ export default function ImageViewerPage() {
           onClose={() => setCommentPostId(null)}
           onCountChange={onCommentCount}
         />
+      )}
+      {sharePostId && (
+        <ShareSheet postId={sharePostId} caption={post?.caption} onClose={() => setSharePostId(null)} />
       )}
     </div>
   );

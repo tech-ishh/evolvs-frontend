@@ -122,6 +122,28 @@ const _knownNameToId = {};
 const _knownIdToName = {};
 const SKILL_CATEGORY_COUNT = 20;
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (v) => UUID_RE.test(String(v ?? ''));
+
+const COLLEGE_CODE_RE = /^C-\d+$/i;
+
+const normaliseCollege = (res) => {
+  const c = res?.college ?? res?.data?.college ?? null;
+  if (!c) return null;
+  if (typeof c === 'string') return { id: '', name: c };
+
+  const name = c.name ?? c.collegeName ?? '';
+  if (!name) return null;
+
+  // keep ONLY a real code like "C-6498" (never the UUID)
+  const code =
+    [c.code, c.collegeCode, c.id]
+      .map((v) => String(v ?? ''))
+      .find((v) => COLLEGE_CODE_RE.test(v)) ?? '';
+
+  return { id: code, name };
+};
+
 // ─── Public service object ────────────────────────────────────────────────────
 
 export const profileService = {
@@ -132,17 +154,19 @@ export const profileService = {
   async loadDraftFromBackend() {
     const profile = await fetchProfileOnce();
     if (!profile) return null;
-
+    const p = profile?.profile ?? profile?.data?.profile ?? profile;
     const unwrap = (r) => (Array.isArray(r) ? r : r?.data ?? r?.items ?? []);
     const val = (r) => (r.status === "fulfilled" ? r.value : null);
 
-    const [bioRes, idsRes, curRes, skillsRes, typesRes, idToName] = await Promise.allSettled([
+    const [bioRes, idsRes, curRes, skillsRes, typesRes, idToName, detailsRes, collegeRes] = await Promise.allSettled([
       profileService.getBio(),
       profileService.getUserIdentities(),
       profileService.getUserCuriosity(),
       profileService.getUserSkills(),
       profileService.getIdentityTypes(),
       profileService.fetchSkillIdToNameMap(),
+      profileService.getIdentityDetails(),
+      profileService.getMyCollege(),
     ]);
     const skillName = (id) => (val(idToName) ?? {})[Number(id)] ?? "";
 
@@ -170,6 +194,24 @@ export const profileService = {
 
     const bioRaw = val(bioRes);
     const bio = bioRaw?.bio ?? bioRaw?.data?.bio ?? profile?.bio ?? "";
+    const detailsRaw = val(detailsRes);
+    const details = detailsRaw?.data ?? detailsRaw ?? {};
+    const savedCategory = typeof details.category === "string" ? details.category : "";
+    const savedCollege = details.collegeName
+      ? { id: details.collegeId ?? "", name: details.collegeName }
+      : null;
+    const savedSchool =
+      savedCategory === "Schools" && Array.isArray(details.platforms) && details.platforms[0]
+        ? { id: "", name: details.platforms[0] }
+        : null;
+
+    const college = val(collegeRes) ?? savedCollege;
+    const identityCategories =
+      college && role === 'Student'
+        ? ['Colleges']
+        : savedCategory
+          ? [savedCategory]
+          : [];
 
     return {
       name: profile?.name ?? profile?.username ?? "",
@@ -180,6 +222,11 @@ export const profileService = {
       customRole: "",
       country,
       ageRange: profile?.ageRange ?? "",
+      gender: String(p?.gender ?? "").toUpperCase(),
+      identityCategories: savedCategory ? [savedCategory] : [],
+      identityCategories,                       // was: savedCategory ? [savedCategory] : []
+      college,                                  // was: val(collegeRes) ?? savedCollege
+      school: savedSchool,
       curiosities,
       customCuriosity: "",
       skills,
@@ -489,6 +536,45 @@ export const profileService = {
   /** DELETE /api/user-identities/:id */
   deleteIdentity(id) {
     return request(`/api/user-identities/${id}`, { method: "DELETE" });
+  },
+  // ═══════════════════════════════════════════════
+  // IDENTITY DETAILS (subcategory, platforms, college)
+  // ═══════════════════════════════════════════════
+
+  /**
+   * GET /api/profile/identity-details
+   * → { category, platforms: string[], collegeId, collegeName }
+   */
+  getIdentityDetails() {
+    return request("/api/profile/identity-details");
+  },
+
+  /**
+   * PUT /api/profile/identity-details  (upsert: creates or replaces)
+   * body: { category, platforms[], collegeId, collegeName }
+   */
+  saveIdentityDetails(body) {
+    return request("/api/profile/identity-details", { method: "PUT", body });
+  },
+  /** GET /api/user-identities/college → { message, college } (logged-in user) */
+  async getMyCollege() {
+    return normaliseCollege(await request("/api/user-identities/college"));
+  },
+
+  /** POST /api/user-identities/select-college  body: { collegeCode } */
+  selectCollege(college) {
+    const body = COLLEGE_CODE_RE.test(college?.id ?? '')
+      ? { collegeCode: college.id }          // exactly what works in Postman
+      : { collegeName: college.name };       // fallback for entries without an id
+    return request('/api/user-identities/select-college', {
+      method: 'POST',
+      body,
+    });
+  },
+
+  /** Another user's college (needs the backend route) */
+  async getUserCollege(userId) {
+    return normaliseCollege(await request(`/api/user-identities/college/${userId}`));
   },
 
   // ═══════════════════════════════════════════════
@@ -1074,6 +1160,7 @@ export const profileService = {
         username: draft.username.trim().toLowerCase(),
         ...(countryCode ? { countryCode } : {}),
         ...(draft.ageRange ? { ageRange: draft.ageRange } : {}),
+        ...(draft.gender ? { gender: String(draft.gender).toUpperCase() } : {}),
         ...(identityTypeId != null
           ? {
             identityTypeIds: [Number(identityTypeId)],
@@ -1129,6 +1216,20 @@ export const profileService = {
         "Avatar will not be uploaded. The user can re-select the photo after reload."
       );
     }
+    // ── 3.6. Gender fallback (only right after create) ───────────────────
+    if (profileSaved && profileCreated && draft.gender) {
+      try {
+        await profileService.updateProfile({ gender: String(draft.gender).toUpperCase() });
+        invalidateProfile();
+        console.debug("[profileService] ✓ Gender saved");
+      } catch (err) {
+        console.warn(
+          `[profileService] Gender save failed (status ${err.status ?? "?"}): ${err.message}`
+        );
+        // not in CRITICAL_SECTIONS, so this never blocks onboarding
+        errors.push({ section: "gender", status: err.status ?? null, message: err.message });
+      }
+    }
     // ── 3.8. Save the role via the identity endpoint ─────────────────────
     if (profileSaved && identityTypeId != null) {
       const wantedId = Number(identityTypeId);
@@ -1176,7 +1277,25 @@ export const profileService = {
       console.warn("[profileService]", msg);
       errors.push({ section: "bio", status: null, message: msg });
     }
+    // ── 4.5. Select college (Student → Colleges only) ──
+    const wantsCollege =
+      draft.role === 'Student' &&
+      (draft.identityCategories ?? []).includes('Colleges') &&
+      draft.college?.name &&
+      draft.college.name !== 'Other';
 
+    if (profileSaved && wantsCollege) {
+      try {
+        await profileService.selectCollege(draft.college);
+        console.debug('[profileService] ✓ College selected');
+      } catch (err) {
+        // 409 = already saved (edit / retry) → not an error
+        if (err.status !== 409) {
+          console.error('[profileService] select-college failed:', err.status, err.message, err.payload);
+          errors.push({ section: 'college', status: err.status ?? null, message: err.message });
+        }
+      }
+    }
     // ── 5. Curiosity skills ──────────────────────────────────────────────
     const curiosityIds = profileService.mapNamesToIds(
       draft.curiosities ?? [],

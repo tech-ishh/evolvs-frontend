@@ -1,93 +1,61 @@
 import { useState, useEffect, useRef } from 'react';
 
-/**
- * Hook for subtle layered mouse parallax.
- * Strictly throttled and smoothed via requestAnimationFrame.
- * 
- * Layer Depths:
- * Layer 1 (Background): 0px
- * Layer 2 (Skill labels): 1–3px
- * Layer 3 (People): 2–4px
- * Layer 4 (Central card): 4–6px
- * Layer 5 (Small reactions): 5–7px
- * 
- * Disabled automatically on touch devices and if prefers-reduced-motion is true.
- */
-export function useParallaxMouse(containerRef) {
-  const [offsets, setOffsets] = useState({
-    layer1: { x: 0, y: 0 },
-    layer2: { x: 0, y: 0 },
-    layer3: { x: 0, y: 0 },
-    layer4: { x: 0, y: 0 },
-    layer5: { x: 0, y: 0 },
-  });
+const ZERO = { x: 0, y: 0 };
+const INITIAL = { layer1: ZERO, layer2: ZERO, layer3: ZERO, layer4: ZERO, layer5: ZERO };
 
-  const mouseTargetRef = useRef({ x: 0, y: 0 });
-  const currentPosRef = useRef({ x: 0, y: 0 });
-  const animFrameId = useRef(null);
+export function useParallaxMouse(containerRef) {
+  const [offsets, setOffsets] = useState(INITIAL);
+  const target = useRef({ x: 0, y: 0 });
+  const current = useRef({ x: 0, y: 0 });
+  const raf = useRef(null);
 
   useEffect(() => {
-    // Check if hover is supported and reduced motion is NOT preferred
-    const hasFinePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hasFinePointer = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!hasFinePointer || reduced) return;
 
-    if (!hasFinePointer || prefersReducedMotion) {
-      return;
-    }
+    const f = (v) => Number(v.toFixed(2));
 
-
-    const handleMouseMove = (e) => {
-      let rect;
-      if (containerRef?.current) {
-        rect = containerRef.current.getBoundingClientRect();
-      } else {
-        rect = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-      }
-
-      const clientX = e.clientX - rect.left;
-      const clientY = e.clientY - rect.top;
-
-      // Normalized coordinates from -1 to 1 centered
-      const nx = Math.max(-1, Math.min(1, ((clientX / rect.width) - 0.5) * 2));
-      const ny = Math.max(-1, Math.min(1, ((clientY / rect.height) - 0.5) * 2));
-
-      mouseTargetRef.current = { x: nx, y: ny };
-    };
-
-    const handleMouseLeave = () => {
-      mouseTargetRef.current = { x: 0, y: 0 };
-    };
-
-    // Smooth animation loop using lerp (factor 0.05 for extremely smooth, slow movement)
-    const animate = () => {
-      const target = mouseTargetRef.current;
-      const current = currentPosRef.current;
-
-      current.x += (target.x - current.x) * 0.06;
-      current.y += (target.y - current.y) * 0.06;
+    const tick = () => {
+      const c = current.current;
+      const t = target.current;
+      c.x += (t.x - c.x) * 0.06;
+      c.y += (t.y - c.y) * 0.06;
 
       setOffsets({
-        layer1: { x: 0, y: 0 },
-        layer2: { x: Number((current.x * 2.2).toFixed(2)), y: Number((current.y * 2.2).toFixed(2)) },
-        layer3: { x: Number((current.x * 3.4).toFixed(2)), y: Number((current.y * 3.4).toFixed(2)) },
-        layer4: { x: Number((current.x * 5.0).toFixed(2)), y: Number((current.y * 5.0).toFixed(2)) },
-        layer5: { x: Number((current.x * 6.5).toFixed(2)), y: Number((current.y * 6.5).toFixed(2)) },
+        layer1: ZERO,
+        layer2: { x: f(c.x * 2.2), y: f(c.y * 2.2) },
+        layer3: { x: f(c.x * 3.4), y: f(c.y * 3.4) },
+        layer4: { x: f(c.x * 5.0), y: f(c.y * 5.0) },
+        layer5: { x: f(c.x * 6.5), y: f(c.y * 6.5) },
       });
 
-      animFrameId.current = requestAnimationFrame(animate);
+      const settled = Math.abs(t.x - c.x) < 0.001 && Math.abs(t.y - c.y) < 0.001;
+      raf.current = settled ? null : requestAnimationFrame(tick);
     };
 
-    const targetEl = containerRef?.current || window;
-    targetEl.addEventListener('mousemove', handleMouseMove, { passive: true });
-    targetEl.addEventListener('mouseleave', handleMouseLeave, { passive: true });
-    animFrameId.current = requestAnimationFrame(animate);
+    const start = () => { if (!raf.current) raf.current = requestAnimationFrame(tick); };
+
+    const onMove = (e) => {
+      const rect = containerRef?.current?.getBoundingClientRect()
+        ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      target.current = {
+        x: Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2)),
+        y: Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 2)),
+      };
+      start();
+    };
+    const onLeave = () => { target.current = { x: 0, y: 0 }; start(); };
+
+    const el = containerRef?.current || window;
+    el.addEventListener('mousemove', onMove, { passive: true });
+    el.addEventListener('mouseleave', onLeave, { passive: true });
 
     return () => {
-      targetEl.removeEventListener('mousemove', handleMouseMove);
-      targetEl.removeEventListener('mouseleave', handleMouseLeave);
-      if (animFrameId.current) {
-        cancelAnimationFrame(animFrameId.current);
-      }
+      el.removeEventListener('mousemove', onMove);
+      el.removeEventListener('mouseleave', onLeave);
+      if (raf.current) cancelAnimationFrame(raf.current);
+      raf.current = null;
     };
   }, [containerRef]);
 

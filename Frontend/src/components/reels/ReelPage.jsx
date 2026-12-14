@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   ArrowLeft, Heart, Sparkles, CheckCircle2, MessageCircle,
-  Volume2, VolumeX, Play,
+  Volume2, VolumeX, Play, Share2
 } from 'lucide-react';
+import ShareSheet from '../shared/ShareSheet.jsx';
 import { authService } from '../../services/authService.js';
 import { homePostService, postSkillCache } from '../../services/homePostService.js';
 import CommentPanel from '../shared/CommentPanel.jsx';
@@ -10,7 +11,10 @@ import { useInView, useLearningTracker } from '../hooks/useLearningTracker.js';
 import { navigate } from '../../utils/navigate.js';
 import { takeListPosts, clearListPosts } from '../../utils/listPosts.js';
 import { enrichCreators } from '../../services/discoverService.js';
+import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import { attachReactionData, getPostLearned } from '../../services/reactionTotals.js';
+import { seriesService } from '../../services/seriesService.js';
+import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 import "../reels/ReelPage.css";
 
 // ── Type helpers ────────────────────────────────────────────────────────────
@@ -54,7 +58,7 @@ function goBack() {
 // ─── One feed item (video OR image) ─────────────────────────────────────────
 function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, onDiscuss, onOpenProfile }) {
   const video = isVideo(post);
-
+  const [showShare, setShowShare] = useState(false);
   const itemRef = useRef(null);
   const videoRef = useRef(null);
   const [playing, setPlaying] = useState(false);
@@ -128,13 +132,16 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
     creator.name || creator.username || (creator.id ? `User ${creator.id}` : 'EVOLV member');
   const initial = displayName[0].toUpperCase();
   const backdropSrc = video ? post.media.poster : post.media.src;
-
-
+  const seriesInfo = getPostSeriesInfo(post);
 
   return (
     <section className="rl-item" ref={itemRef} data-post-id={post.id}>
       <div className="rl-card" ref={trackRef}>
-        <div className="rl-media">
+        <DoubleTapArea
+          className="rl-media"
+          onSingleTap={() => { if (video) togglePlay(); }}
+          onDoubleTap={() => { if (!post.appreciated) onAppreciate(post.id); }}
+        >
           {(!video || isLandscape) && backdropSrc && (
             <div
               className="rl-backdrop"
@@ -153,7 +160,6 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
               playsInline
               muted={muted}
               preload="metadata"
-              onClick={togglePlay}
               onLoadedMetadata={(e) => {
                 const v = e.currentTarget;
                 setIsLandscape(v.videoWidth > v.videoHeight);
@@ -171,7 +177,7 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
               draggable={false}
             />
           )}
-        </div>
+        </DoubleTapArea>
 
         {/* Video-only controls */}
         {video && !playing && (
@@ -193,6 +199,7 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
 
         {/* Bottom overlay */}
         <div className="rl-overlay">
+          <SeriesExploreButton info={seriesInfo} variant="dark" />
           {post.tags?.length > 0 && (
             <div className="rl-tags">
               {post.tags.slice(0, 3).map((t) => <span key={t}>{t}</span>)}
@@ -271,8 +278,20 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
             <MessageCircle size={22} />
             <span>{fmt(post.comments)}</span>
           </button>
+          <button
+            className="rl-act"
+            onClick={() => setShowShare(true)}
+            aria-label="Share"
+            {...tipProps('Share')}
+          >
+            {tip === 'Share' && <span className="rl-tooltip" role="tooltip">Share</span>}
+            <Share2 size={22} />
+          </button>
         </div>
       </div>
+      {showShare && (
+        <ShareSheet postId={post.id} caption={post.caption} onClose={() => setShowShare(false)} />
+      )}
     </section>
   );
 }
@@ -280,6 +299,7 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
 // ─── Page ───────────────────────────────────────────────────────────────────
 export default function ReelsPage() {
   const user = authService.getCurrentUser();
+  useSeriesWarmup();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [muted, setMuted] = useState(true);
@@ -334,7 +354,9 @@ export default function ReelsPage() {
           };
         }
 
-        const withCreators = await enrichCreators(list);
+        const withCreators = await homePostService.resolveCreatorNames(
+          await enrichCreators(list)
+        );
         const withReactions = await attachReactionData(withCreators);
         const withCounts = await homePostService.attachCommentCounts(withReactions);
 
@@ -408,7 +430,7 @@ export default function ReelsPage() {
       setHasMore(more);
 
       if (fresh.length) {
-        const a = await enrichCreators(fresh);
+        const a = await homePostService.resolveCreatorNames(await enrichCreators(fresh));
         const b = await attachReactionData(a);
         const c = await homePostService.attachCommentCounts(b);
         setPosts((prev) => {

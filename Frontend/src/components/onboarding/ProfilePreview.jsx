@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { EASE_SMOOTH } from '../motionVariants';
-import { FOCUS_DOMAINS, resolvedRole } from './onboardingData';
+import { FOCUS_DOMAINS,GENDERS, resolvedRole } from './onboardingData';
 
 const ROW = {
   hidden: { opacity: 0, y: 6 },
@@ -52,7 +52,11 @@ export default function ProfilePreview({ draft }) {
   const hasContent =
     Boolean(role) ||
     Boolean(draft.country) ||
+    Boolean(draft.gender) ||
     draft.curiosities.length > 0 ||
+    draft.college !== null ||
+    draft.school !== null ||
+    (draft.identityCategories ?? []).length > 0 ||
     canDoList.length > 0 ||
     learningList.length > 0 ||
     wantToImproveList.length > 0 ||
@@ -83,6 +87,21 @@ export default function ProfilePreview({ draft }) {
 
       <div className="pp-body">
         <Row label="COUNTRY" values={draft.country ? [draft.country] : []} />
+        <Row
+          label="GENDER"
+          values={
+            draft.gender
+              ? [GENDERS.find((g) => g.value === draft.gender)?.label ?? draft.gender]
+              : []
+          }
+        />
+        <Row label="COLLEGE" values={draft.college ? [draft.college.name] : []} />
+        <Row label="SCHOOL" values={draft.school ? [draft.school.name] : []} />
+        <Row label="CATEGORIES" values={draft.identityCategories ?? []} />
+        <Row
+          label="PLATFORMS"
+          values={Object.values(draft.identityDetails ?? {}).flat()}
+        />
         <Row label="CURIOUS ABOUT" values={draft.curiosities} />
         <Row label="I CAN DO" values={canDoList} />
         <Row label="I'M LEARNING" values={learningList} />

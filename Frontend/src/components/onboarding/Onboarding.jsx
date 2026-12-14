@@ -22,7 +22,7 @@ import { authService } from '../../services/authService';
 import { navigate } from '../../utils/navigate.js';
 import { invalidateProfile } from '../../services/profileFetch.js';
 
-const CRITICAL_SECTIONS = ['auth', 'profile', 'avatar', 'identity', 'curiosity'];
+const CRITICAL_SECTIONS = ['auth', 'profile', 'avatar', 'identity', 'curiosity', 'college'];
 
 const TOTAL_STEPS = 3;
 const DRAFT_KEY = 'evolve-onboarding-draft';
@@ -51,6 +51,24 @@ function loadDraft() {
           customRole: text(saved.customRole),
           country: text(saved.country),
           ageRange: text(saved.ageRange),
+          gender: text(saved.gender),
+          identityCategories: list(saved.identityCategories).filter((x) => typeof x === 'string'),
+          identityDetails:
+            saved.identityDetails &&
+              typeof saved.identityDetails === 'object' &&
+              !Array.isArray(saved.identityDetails)
+              ? Object.fromEntries(
+                Object.entries(saved.identityDetails).map(([k, v]) => [k, list(v)]),
+              )
+              : {},
+          college:
+            saved.college && typeof saved.college.name === 'string'
+              ? { id: text(saved.college.id), name: saved.college.name }
+              : null,
+          school:
+            saved.school && typeof saved.school.name === 'string'
+              ? { id: text(saved.school.id), name: saved.school.name }
+              : null,
           curiosities: list(saved.curiosities),
           customCuriosity: text(saved.customCuriosity),
           skills: {
@@ -139,6 +157,12 @@ function describeSubmitError(errors = []) {
   ) {
     return {
       message: "Your profile photo could not be uploaded. Please check the image and try again.",
+      goToStep: 1,
+    };
+  }
+  if (errors.some((item) => item.section === 'college')) {
+    return {
+      message: 'Your college could not be saved. Please select it again.',
       goToStep: 1,
     };
   }
@@ -485,6 +509,7 @@ export default function Onboarding() {
           align-items: flex-start;
           padding: 20px;
         }
+          .identity-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
           .ob-session-bar {
   position: relative;
   z-index: 6;
@@ -502,6 +527,23 @@ export default function Onboarding() {
   color: #fff;
   font-size: 0.78rem;
 }
+  .college-other-row {
+  position: sticky;
+  bottom: -6px;
+  background: var(--white, #FFFFFF);
+  border-top: 1px solid rgba(9, 3, 15, 0.1);
+  padding-top: 4px;
+}
+  /* ─── Identity subcategories / details ─── */
+.idn-block { margin-top: 20px; }
+.idn-detail {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 2px solid rgba(9, 3, 15, 0.12);
+  border-radius: 16px;
+  background: #FBFAFE;
+}
+.idn-selected { margin-top: 10px; }
 .ob-session-bar button {
   padding: 4px 12px;
   border-radius: 999px;

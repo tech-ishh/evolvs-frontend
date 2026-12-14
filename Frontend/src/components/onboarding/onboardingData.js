@@ -22,6 +22,10 @@ export const initialProfile = {
   customRole: '',
   country: '',
   ageRange: '',
+  identityCategories: [], // Level 2 picks, e.g. ['Colleges', 'Internships']
+  identityDetails: {},    // Level 3 picks, e.g. { Internships: ['Internshala'] }
+  college: null,
+  school: null,
   curiosities: [], // 3–10
   customCuriosity: '',
   skills: {
@@ -302,6 +306,13 @@ export const FOCUS_HINTS = [
 ];
 
 export const AGE_RANGES = ['Under 18', '18–24', '25–34', '35–44', '45+'];
+
+/** value = what we send to the backend, label = what the user sees */
+export const GENDERS = [
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+  { value: 'OTHER', label: 'Other' },
+];
 
 export const COUNTRIES = [
   'Afghanistan',

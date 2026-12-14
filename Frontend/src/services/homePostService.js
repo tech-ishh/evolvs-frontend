@@ -29,6 +29,7 @@ const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL ?? "";
 
 const TOKEN_KEY = "evolv_auth_token";
 import { forceLogout } from './sessionService.js';
+import { userProfileService } from './userProfileService.js';
 
 // ─── Verified endpoint paths ──────────────────────────────────────────────────
 /** POST /api/posts — image post (multipart field: "image") */
@@ -176,6 +177,7 @@ const extractSkillIds = (p) => {
 };
 
 const SKILL_CACHE_KEY = 'evolv-post-skills';
+const shareLinkCache = new Map(); // postId -> shareUrl (so we don't regenerate on every click)
 
 export const postSkillCache = {
   _read() {
@@ -192,6 +194,47 @@ export const postSkillCache = {
     return this._read()[String(postId)] ?? [];
   },
 };
+
+// ── Creator name helpers ─────────────────────────────────────────────────────
+const clean = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+// Pull a real display name (not a username) out of a user-like object
+const fullNameOf = (u) => {
+  if (!u || typeof u !== 'object') return null;
+  return (
+    clean(u.fullName) ??
+    clean(u.full_name) ??
+    clean(u.name) ??
+    clean(u.displayName) ??
+    (u.firstName ? clean(`${u.firstName} ${u.lastName || ''}`) : null) ??
+    clean(u.profile?.fullName) ??
+    clean(u.profile?.name) ??
+    (u.profile?.firstName
+      ? clean(`${u.profile.firstName} ${u.profile.lastName || ''}`)
+      : null)
+  );
+};
+const creatorUsernameCache = new Map();   // userId -> username
+const creatorUsernameInflight = new Map();
+
+async function lookupCreatorUsername(id) {
+  const key = String(id);
+  if (creatorUsernameCache.has(key)) return creatorUsernameCache.get(key);
+
+  if (!creatorUsernameInflight.has(key)) {
+    const job = userProfileService
+      .getUserProfile(key)
+      .then((p) => {
+        const u = clean(p?.username);
+        if (u) creatorUsernameCache.set(key, u);
+        return u;
+      })
+      .catch(() => null)
+      .finally(() => creatorUsernameInflight.delete(key));
+    creatorUsernameInflight.set(key, job);
+  }
+  return creatorUsernameInflight.get(key);
+}
 
 export const homePostService = {
   // ── Image post ──────────────────────────────────────────────────────────────
@@ -247,7 +290,7 @@ export const homePostService = {
     return posts;
   },
 
-  async createImagePost(caption, imageFile, skillIds = []) {
+  async createImagePost(caption, imageFile, skillIds = [], seriesId = null) {
     if (!getToken()) {
       throw new Error("Please log in before creating a post.");
     }
@@ -259,8 +302,8 @@ export const homePostService = {
     formData.append("caption", caption ?? "");
     formData.append("image", imageFile);
     formData.append('skillIds', JSON.stringify(skillIds));
-
-    console.debug("[homePostService] POST", IMAGE_POST_ENDPOINT, "— image post");
+    // Series select kari hoy tyare j moklo, nahi to field j nahi (backend ma null)
+    if (seriesId != null) formData.append('seriesId', String(seriesId));
 
     const payload = await request(IMAGE_POST_ENDPOINT, {
       method: "POST",
@@ -277,7 +320,7 @@ export const homePostService = {
    * @returns {Promise<object>} Normalised feed-post object ready for the feed.
    * @throws {Error} On auth failure, network error, or server error.
    */
-  async createVideoPost(caption, videoFile, skillIds = []) {
+  async createVideoPost(caption, videoFile, skillIds = [], seriesId = null) {
     if (!getToken()) {
       throw new Error("Please log in before creating a post.");
     }
@@ -289,8 +332,7 @@ export const homePostService = {
     formData.append("caption", caption ?? "");
     formData.append("video", videoFile);
     formData.append('skillIds', JSON.stringify(skillIds));
-
-    console.debug("[homePostService] POST", VIDEO_POST_ENDPOINT, "— video post");
+    if (seriesId != null) formData.append('seriesId', String(seriesId));
 
     const payload = await request(VIDEO_POST_ENDPOINT, {
       method: "POST",
@@ -552,10 +594,13 @@ export const homePostService = {
    * @returns {Promise<object>} Created comment object.
    * @throws {Error} On auth failure, network error, or server error.
    */
-  async createComment(postId, content) {
+  async createComment(postId, content, parentId = null) {
     return request(`/api/posts/${postId}/comments`, {
       method: 'POST',
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({
+        content,
+        ...(parentId != null ? { parentId } : {}),
+      }),
     });
   },
 
@@ -591,13 +636,19 @@ export const homePostService = {
   async getCommentCount(postId) {
     try {
       const result = await request(`/api/posts/${postId}/comments/count`, { method: 'GET' });
-      return typeof result?.count === 'number' ? result.count : 0;
+      const n =
+        result?.count ??
+        result?.data?.count ??
+        result?.total ??
+        result?.data?.total ??
+        (typeof result === 'number' ? result : 0);
+      return Number.isFinite(Number(n)) ? Number(n) : 0;
     } catch (err) {
       console.warn(`[homePostService] GET comment count for post ${postId}:`, err.message);
       return 0;
     }
   },
-    // GET /api/posts/trending
+  // GET /api/posts/trending
   // Response: { success, data: { mostAppreciated: [], mostLearned: [], mostHelpful: [] } }
   async getTrendingPosts() {
     try {
@@ -913,6 +964,70 @@ export const homePostService = {
   async deletePost(postId) {
     return request(`/api/posts/${postId}`, { method: 'DELETE' });
   },
+  // ── Share ─────────────────────────────────────────────────────────────────
+  /** POST /api/posts/:postId/share-link → { success, message, shareUrl } */
+  async createShareLink(postId) {
+    if (!/^\d+$/.test(String(postId))) {
+      throw new Error('This post is still uploading. Try again in a moment.');
+    }
+    const key = String(postId);
+    if (shareLinkCache.has(key)) return shareLinkCache.get(key);
+
+    const payload = await request(`/api/posts/${postId}/share-link`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+
+    const url = payload?.shareUrl ?? payload?.data?.shareUrl ?? '';
+    if (!url) throw new Error('Server did not return a share link.');
+    shareLinkCache.set(key, url);
+    return url;
+  },
+
+  /** GET /api/posts/share/:token → public, no login needed */
+  async getSharedPost(token) {
+    const res = await fetch(
+      `${API_BASE_URL}/api/posts/share/${encodeURIComponent(token)}`,
+      { headers: { Accept: 'application/json' } }
+    );
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || payload?.success === false) {
+      throw new Error(
+        (Array.isArray(payload?.message) ? payload.message.join(' ') : payload?.message) ||
+        'This shared post is not available.'
+      );
+    }
+    return payload?.data ?? payload;
+  },
+
+  /*
+ * Shows the profile USERNAME (e.g. vaishali_2801) on every post.
+ * Safe to call on any array of normalised posts.
+ */
+  async resolveCreatorNames(posts) {
+    if (!Array.isArray(posts) || posts.length === 0) return posts;
+
+    const ids = [
+      ...new Set(
+        posts.map((p) => p.creator?.id).filter((id) => id != null).map(String)
+      ),
+    ];
+    if (ids.length === 0) return posts;
+
+    const map = new Map();
+    await Promise.all(
+      ids.map(async (id) => {
+        const u = await lookupCreatorUsername(id);
+        if (u) map.set(id, u);
+      })
+    );
+    if (map.size === 0) return posts;
+
+    return posts.map((p) => {
+      const u = map.get(String(p.creator?.id));
+      return u ? { ...p, creator: { ...p.creator, username: u, name: u } } : p;
+    });
+  },
 
   // ── Internal: response → feed-post normaliser ─────────────────────────────
   /**
@@ -984,6 +1099,7 @@ export const homePostService = {
       id: p.postId ?? p.id ?? p._id ?? `local-${Date.now()}`,
       type: isVideo ? "reel" : "post",
       caption: p.caption ?? "",
+      seriesId: p.seriesId ?? p.series?.id ?? null,
       kind,
       title: p.title ?? "",
       subtitle: p.subtitle ?? p.subTitle ?? "",
@@ -1008,24 +1124,20 @@ export const homePostService = {
           null,
 
         name:
-          p.creator?.name ??
-          p.creator?.fullName ??
-          p.creator?.displayName ??
-          p.user?.name ??
-          p.user?.fullName ??
-          p.user?.displayName ??
-          p.author?.name ??
-          p.author?.fullName ??
-          p.author?.displayName ??
-          (p.creator?.firstName ? `${p.creator.firstName} ${p.creator.lastName || ''}`.trim() : null) ??
-          (p.user?.firstName ? `${p.user.firstName} ${p.user.lastName || ''}`.trim() : null) ??
-          (p.author?.firstName ? `${p.author.firstName} ${p.author.lastName || ''}`.trim() : null) ??
-          (typeof p.creator === 'string' ? p.creator : null) ??
-          (typeof p.author === 'string' ? p.author : null) ??
-          p.creator?.username ??
-          p.user?.username ??
-          p.author?.username ??
-          p.username ??
+          fullNameOf(p.creator) ??
+          fullNameOf(p.user) ??
+          fullNameOf(p.author) ??
+          clean(p.creatorName) ??
+          clean(p.authorName) ??
+          clean(p.userName) ??
+          clean(p.fullName) ??
+          (typeof p.creator === 'string' ? clean(p.creator) : null) ??
+          (typeof p.author === 'string' ? clean(p.author) : null) ??
+          // last resort: username (gets replaced by resolveCreatorNames below)
+          clean(p.creator?.username) ??
+          clean(p.user?.username) ??
+          clean(p.author?.username) ??
+          clean(p.username) ??
           "",
 
         username:

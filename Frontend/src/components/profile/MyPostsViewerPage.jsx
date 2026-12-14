@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
     ArrowLeft, Heart, Sparkles, CheckCircle2, MessageCircle, Trash2,
-    FileText, MoreHorizontal, Volume2, VolumeX, Play,
+    FileText, MoreHorizontal, Volume2, VolumeX, Play, Share2
 } from 'lucide-react';
 import { authService } from '../../services/authService.js';
 import { homePostService } from '../../services/homePostService.js';
@@ -14,6 +14,10 @@ import {
     getCachedFlags,
 } from '../../services/reactionTotals.js';
 import CommentPanel from '../shared/CommentPanel.jsx';
+import ShareSheet from '../shared/ShareSheet.jsx';
+import DoubleTapArea from '../shared/DoubleTapArea.jsx';
+import { seriesService } from '../../services/seriesService.js';
+import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 
 const fmt = (n = 0) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n));
 const isMedia = (p) =>
@@ -55,11 +59,12 @@ function openFullScreen(postId, filter) {
 }
 
 // ── Reels-style video: autoplay (muted) when visible, tap to pause ──
-function PostVideo({ src, poster, onOpen }) {
+function PostVideo({ src, poster, onOpen, onLike }) {
     const boxRef = useRef(null);
     const videoRef = useRef(null);
     const [muted, setMuted] = useState(true);
     const [paused, setPaused] = useState(false);
+
 
     useEffect(() => {
         const box = boxRef.current;
@@ -77,7 +82,12 @@ function PostVideo({ src, poster, onOpen }) {
     }, []);
 
     return (
-        <div className="mv-video" ref={boxRef}>
+        <DoubleTapArea
+            className="mv-video"
+            ref={boxRef}
+            onSingleTap={onOpen}
+            onDoubleTap={onLike}
+        >
             <video
                 ref={videoRef}
                 src={src}
@@ -86,7 +96,6 @@ function PostVideo({ src, poster, onOpen }) {
                 loop
                 playsInline
                 preload="metadata"
-                onClick={onOpen}
                 onPlay={() => setPaused(false)}
                 onPause={() => setPaused(true)}
             />
@@ -96,17 +105,18 @@ function PostVideo({ src, poster, onOpen }) {
             <button
                 type="button"
                 className="mv-mute"
-                onClick={() => setMuted((m) => !m)}
+                onClick={(e) => { e.stopPropagation(); setMuted((m) => !m); }}
                 aria-label={muted ? 'Unmute' : 'Mute'}
             >
                 {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
             </button>
-        </div>
+        </DoubleTapArea>
     );
 }
 
 export default function MyPostsViewerPage() {
     const user = authService.getCurrentUser();
+    useSeriesWarmup();
     const userId = user?.id ?? user?.userId ?? user?._id ?? null;
 
     const [posts, setPosts] = useState([]);
@@ -124,6 +134,7 @@ export default function MyPostsViewerPage() {
     const postsRef = useRef([]);
     const scrollRef = useRef(null);
     const startIdRef = useRef(null);
+    const [sharePost, setSharePost] = useState(null);
     useEffect(() => { postsRef.current = posts; }, [posts]);
 
     const visible = filter === 'all' ? posts : posts.filter((p) => p.media.type === filter);
@@ -361,13 +372,22 @@ export default function MyPostsViewerPage() {
 
     const renderMedia = (post) => {
         const type = post.media.type;
+        const likeOnce = () => {
+            if (!post.appreciated) toggleReaction(post.id, 'APPRECIATE');
+        };
+
         if (type === 'image') {
             return (
-                <div className="mv-image" onClick={() => openFullScreen(post.id, filter)}
+                <DoubleTapArea
+                    className="mv-image"
+                    style={{ position: 'relative' }}
+                    onSingleTap={() => openFullScreen(post.id, filter)}
+                    onDoubleTap={likeOnce}
                     role="button" tabIndex={0} aria-label="View full screen"
-                    onKeyDown={(e) => { if (e.key === 'Enter') openFullScreen(post.id, filter); }}>
+                    onKeyDown={(e) => { if (e.key === 'Enter') openFullScreen(post.id, filter); }}
+                >
                     <img src={post.media.src} alt={post.caption || 'Post image'} loading="lazy" draggable={false} />
-                </div>
+                </DoubleTapArea>
             );
         }
         if (type === 'video') {
@@ -376,6 +396,7 @@ export default function MyPostsViewerPage() {
                     src={post.media.src}
                     poster={post.media.poster}
                     onOpen={() => openFullScreen(post.id, filter)}
+                    onLike={likeOnce}
                 />
             );
         }
@@ -486,6 +507,7 @@ export default function MyPostsViewerPage() {
         .mv-modal-actions button:disabled { opacity:.6; cursor:not-allowed; }
 
         @media (min-width: 900px) { .mv-feed { padding:0; } }
+        .mv-card .se-wrap { margin: 0 12px 10px; width: calc(100% - 24px); }
       `}</style>
 
             <div className="mv-topbar">
@@ -563,6 +585,7 @@ export default function MyPostsViewerPage() {
                                         </>
                                     )}
                                 </div>
+                                <SeriesExploreButton info={getPostSeriesInfo(post)} variant="light" />
 
                                 {renderMedia(post)}
 
@@ -592,6 +615,10 @@ export default function MyPostsViewerPage() {
                                         onClick={() => setCommentPostId(String(post.id))}>
                                         <MessageCircle size={24} />
                                         {fmt(post.comments)}
+                                    </button>
+                                    <button type="button" title="Share" className="mv-act"
+                                        onClick={() => setSharePost(post)}>
+                                        <Share2 size={24} />
                                     </button>
                                 </div>
 
@@ -634,6 +661,13 @@ export default function MyPostsViewerPage() {
                     currentUser={user}
                     onClose={() => setCommentPostId(null)}
                     onCountChange={onCommentCount}
+                />
+            )}
+            {sharePost && (
+                <ShareSheet
+                    postId={sharePost.id}
+                    caption={sharePost.caption}
+                    onClose={() => setSharePost(null)}
                 />
             )}
         </div>

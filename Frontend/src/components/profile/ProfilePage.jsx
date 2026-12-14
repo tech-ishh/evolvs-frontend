@@ -53,7 +53,7 @@ import {
   Moon,
   Monitor,
   TrendingUp,
-
+  GraduationCap
 } from 'lucide-react';
 
 import { getProfile } from "../../services/getProfile.js";
@@ -70,6 +70,7 @@ import './ProfilePage.css';
 import { navigate } from '../../utils/navigate.js';
 import { learnedService } from '../../services/learnedService.js';
 import { buildProfileShareUrl } from '../../utils/shareLink.js';
+import { formatGender } from '../../services/userProfileService.js';
 import InfoTip from '../info/InfoTip.jsx';
 
 function openMyPost(postId, tab) {
@@ -862,7 +863,7 @@ function useToast() {
 }
 
 // ─── Profile Hero ─────────────────────────────────────────────────────────────
-function ProfileHero({ profile, user, identities, showToast, onOpenSettings, postCounts, connectionsCount, skills }) {
+function ProfileHero({ profile, user, identities, showToast, onOpenSettings, postCounts, connectionsCount, skills, college }) {
   const displayName = profile?.fullName || user?.name || 'Your Name';
   const username =
     profile?.username || (user?.email || '').split('@')[0] || 'username';
@@ -875,6 +876,8 @@ function ProfileHero({ profile, user, identities, showToast, onOpenSettings, pos
       countryCode.toUpperCase()
     ) || countryCode
     : '';
+
+  const genderLabel = formatGender(profile?.gender);
 
   const primaryIdentity = identities.find((i) => i.isPrimary) || identities[0];
   const roleName =
@@ -988,7 +991,7 @@ function ProfileHero({ profile, user, identities, showToast, onOpenSettings, pos
         <h1 className="pp-hero-name">{displayName}</h1>
         <p className="pp-hero-username">@{username}</p>
 
-        {(roleName || countryName) && (
+        {(roleName || countryName || genderLabel || college?.name) && (
           <div className="pp-hero-role-row">
             {roleName && (
               <span className="pp-hero-role-badge">
@@ -1000,6 +1003,18 @@ function ProfileHero({ profile, user, identities, showToast, onOpenSettings, pos
               <span className="pp-hero-country">
                 <MapPin size={12} aria-hidden="true" />
                 {countryName}
+              </span>
+            )}
+            {genderLabel && (
+              <span className="pp-hero-country">
+                <User size={12} aria-hidden="true" />
+                {genderLabel}
+              </span>
+            )}
+            {college?.name && (
+              <span className="pp-hero-country">
+                <GraduationCap size={12} aria-hidden="true" />
+                {college.name}
               </span>
             )}
           </div>
@@ -1684,6 +1699,7 @@ export default function ProfilePage() {
   const [postsLoading, setPostsLoading] = useState(true);
   const [showSkillsModal, setShowSkillsModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [college, setCollege] = useState(null);
   // Comment panel state
   const [openCommentPostId, setOpenCommentPostId] = useState(null);
   /**
@@ -1768,6 +1784,7 @@ export default function ProfilePage() {
           bio: p?.bio ?? p?.bioText ?? '',
           countryCode: p?.countryCode ?? p?.country ?? '',
           ageRange: p?.ageRange ?? '',
+          gender: p?.gender ?? '',
         });
       } catch (err) {
         if (cancelled) return;
@@ -1781,6 +1798,7 @@ export default function ProfilePage() {
           bio: '',
           countryCode: '',
           ageRange: '',
+          gender: '',
         });
       } finally {
         if (!cancelled) {
@@ -1955,6 +1973,15 @@ export default function ProfilePage() {
         if (cancelled) return;
         console.warn('[ProfilePage] Could not load identities:', err.message);
       });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    profileService
+      .getMyCollege()
+      .then((c) => { if (!cancelled) setCollege(c); })
+      .catch((err) => console.warn('[ProfilePage] Could not load college:', err.message));
     return () => { cancelled = true; };
   }, []);
 
@@ -2338,6 +2365,7 @@ export default function ProfilePage() {
                 postCounts={postCounts}
                 connectionsCount={connectionsCount}
                 skills={skills}
+                college={college}
               />
 
               <SkillsCard skills={skills} onEditSkills={handleOpenSkillsModal} />

@@ -1,12 +1,16 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   X, ChevronLeft, ChevronRight, Heart, Sparkles, CheckCircle2,
-  MessageCircle, Trash2, ZoomIn, ZoomOut,
+  MessageCircle, Trash2, ZoomIn, ZoomOut, Share2
 } from 'lucide-react';
 import { authService } from '../../services/authService.js';
 import { homePostService } from '../../services/homePostService.js';
 import { navigate } from '../../utils/navigate.js';
 import CommentPanel from '../shared/CommentPanel.jsx';
+import ShareSheet from '../shared/ShareSheet.jsx';
+import DoubleTapArea from '../shared/DoubleTapArea.jsx';
+import { seriesService } from '../../services/seriesService.js';
+import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 import {
   getPostReactions,
   getPostLearned,
@@ -25,7 +29,7 @@ const REACTION_FIELDS = {
 export default function MyPostFullScreenPage() {
   const user = authService.getCurrentUser();
   const userId = user?.id ?? user?.userId ?? user?._id ?? null;
-
+  useSeriesWarmup();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
@@ -35,6 +39,7 @@ export default function MyPostFullScreenPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [sharePostId, setSharePostId] = useState(null);
 
   const pending = useRef(new Set());
   const postsRef = useRef([]);
@@ -372,25 +377,39 @@ export default function MyPostFullScreenPage() {
           <div className="fs-stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             <div className={`fs-scroll ${zoomed ? 'zoomed' : ''}`}>
               {post.media.type === 'image' ? (
-                <img
-                  key={post.id}
-                  className={`fs-img ${zoomed ? 'zoomed' : ''}`}
-                  src={post.media.src}
-                  alt={post.caption || 'Post image'}
-                  onClick={() => setZoomed((z) => !z)}
-                  draggable={false}
-                />
+                <DoubleTapArea
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}
+                  onSingleTap={() => setZoomed((z) => !z)}
+                  onDoubleTap={() => { if (!post.appreciated) toggleReaction(post.id, 'APPRECIATE'); }}
+                >
+                  <img
+                    key={post.id}
+                    className={`fs-img ${zoomed ? 'zoomed' : ''}`}
+                    src={post.media.src}
+                    alt={post.caption || 'Post image'}
+                    draggable={false}
+                  />
+                </DoubleTapArea>
               ) : (
-                <video
-                  key={post.id}
-                  className="fs-video"
-                  src={post.media.src}
-                  poster={post.media.poster}
-                  controls
-                  autoPlay
-                  loop
-                  playsInline
-                />
+                <DoubleTapArea
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}
+                  blockNativeDblClick
+                  ignoreBottom={64}
+                  onDoubleTap={() => { if (!post.appreciated) toggleReaction(post.id, 'APPRECIATE'); }}
+                >
+                  <video
+                    key={post.id}
+                    className="fs-video"
+                    src={post.media.src}
+                    poster={post.media.poster}
+                    controls
+                    controlsList="nofullscreen noremoteplayback"
+                    disablePictureInPicture
+                    autoPlay
+                    loop
+                    playsInline
+                  />
+                </DoubleTapArea>
               )}
             </div>
           </div>
@@ -407,6 +426,10 @@ export default function MyPostFullScreenPage() {
           )}
 
           <div className={`fs-bottom ${post.media.type === 'video' ? 'fs-video-lift' : ''}`}>
+            <SeriesExploreButton
+              info={getPostSeriesInfo(post)}
+              variant="fullscreen"
+            />
             {post.caption && <p className="fs-caption">{post.caption}</p>}
             <div className="fs-actions">
               <button type="button" className={`fs-act ${post.appreciated ? 'on-pink' : ''}`}
@@ -424,6 +447,10 @@ export default function MyPostFullScreenPage() {
               <button type="button" className="fs-act"
                 onClick={() => setCommentPostId(String(post.id))}>
                 <MessageCircle size={24} />{fmt(post.comments)}
+              </button>
+              <button type="button" className="fs-act"
+                onClick={() => setSharePostId(String(post.id))}>
+                <Share2 size={24} />
               </button>
             </div>
           </div>
@@ -456,6 +483,9 @@ export default function MyPostFullScreenPage() {
           onClose={() => setCommentPostId(null)}
           onCountChange={onCommentCount}
         />
+      )}
+      {sharePostId && (
+        <ShareSheet postId={sharePostId} caption={post?.caption} onClose={() => setSharePostId(null)} />
       )}
     </div>
   );

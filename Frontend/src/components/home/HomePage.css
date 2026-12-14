@@ -3371,6 +3371,7 @@
   box-shadow: 0 6px 24px rgba(9, 3, 15, 0.07);
   transform: translateY(-2px);
 }
+.hp-share-btn:hover { color: #aa45f5; }
 
 .hp-post-header {
   width: 100%;

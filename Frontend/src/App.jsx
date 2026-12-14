@@ -22,6 +22,8 @@ import {
   guardProtectedRoute, startSessionWatcher,
   isTokenExpired, getStoredToken, msUntilExpiry, forceLogout,
 } from './services/sessionService.js';
+import SeriesPage from './components/home/SeriesPage.jsx';
+
 import './theme-dark.css';
 // ── Admin Panel ────────────────────────────────────────────────────────────────
 import AdminLogin from './components/admin/AdminLogin.jsx';
@@ -41,6 +43,7 @@ import { adminService } from './services/adminService.js';
 import Report from "./pages/Report.jsx";
 import { Redirect } from './utils/navigate.js';
 import Performance from './components/admin/Performance.jsx';
+import SharedPostPage from './components/shared/SharedPostPage.jsx';
 
 function renderAdminRoute(route) {
   if (route === '/admin/login') {
@@ -149,6 +152,7 @@ export default function App() {
     if (window.location.pathname.startsWith('/admin/')) return;
     return startSessionWatcher();
   }, []);
+  const shareMatch = window.location.pathname.match(/^\/share\/post\/([^/]+)\/?$/);
 
   // ── Admin routes — handled independently, before all user route logic ──────
   if (route.startsWith('/admin/')) {
@@ -237,7 +241,12 @@ export default function App() {
   if (route === '/about') {
     return <AboutPage />;
   }
+  if (route.startsWith('/series/')) {
+    const seriesId = route.split('/')[2];
+    return <SeriesPage seriesId={seriesId} />;
+  }
   if (route === '/terms') return <LegalPage type="terms" />;
   if (route === '/privacy') return <LegalPage type="privacy" />;
+  if (shareMatch) return <SharedPostPage token={decodeURIComponent(shareMatch[1])} />;
   return <Hero />;
 }

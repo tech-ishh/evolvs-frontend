@@ -1,5 +1,9 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import ShareSheet from '../shared/ShareSheet.jsx';
+import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import CommentPanel from '../shared/CommentPanel.jsx';
+import SeriesPicker from '../shared/SeriesPicker.jsx';
+import { seriesService } from '../../services/seriesService.js';
 import {
   Home,
   Compass,
@@ -36,6 +40,7 @@ import {
   Image,
   FileText,
   RefreshCw,
+  Layers,
 } from 'lucide-react';
 import { CURIOSITY_DOMAINS } from '../onboarding/onboardingData.js';
 import InfoTip from '../info/InfoTip.jsx';
@@ -52,6 +57,7 @@ import { userSearchService } from '../../services/userSearchService.js';
 import { useInView, useLearningTracker } from '../../components/hooks/useLearningTracker.js';
 import { useConnectionRequestCount } from '../../components/hooks/useConnectionRequestCount.jsx';
 import { navigate } from '../../utils/navigate.js';
+import SeriesExploreButton, { getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 
 import {
   getPostReactions,
@@ -106,7 +112,7 @@ const COMMUNITY_NAV = [
 ];
 
 const DEV_LEARNING_GOALS = [];
-function HomeSidebar({ user, activeNav = 'home', isSidebarOpen, setIsSidebarOpen }) {
+export function HomeSidebar({ user, activeNav = 'home', isSidebarOpen, setIsSidebarOpen }) {
   // ── Real user skills from GET /api/skills/user-skills ─────────────────
   const [sidebarSkills, setSidebarSkills] = useState([]);
   const [sidebarGoals, setSidebarGoals] = useState([]);
@@ -304,7 +310,40 @@ function HomeSidebar({ user, activeNav = 'home', isSidebarOpen, setIsSidebarOpen
     <>
 
       <style>{`
+.hp-more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-width: 180px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid rgba(9, 3, 15, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(26, 10, 46, 0.14);
+  z-index: 60;
+}
+.hp-more-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #2d1b4e;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.hp-more-item:hover { background: rgba(170, 69, 245, 0.08); color: #aa45f5; }
+.hp-more-empty { display: block; padding: 9px 10px; font-size: 12px; color: #8b7aa3; }
 
+.hp-series-pick-wrap { margin-top: 10px; position: relative; }
+.hp-series-pick-title { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: #8b7aa3; }
+.hp-series-pick-note { margin: 6px 0 0; font-size: 12px; color: #8b7aa3; }
+.hp-series-pick-note.error { color: #dc2626; }
 /* Keep the action tooltip above the post card */
 .hp-post {
   overflow: visible !important;
@@ -1018,15 +1057,20 @@ function openDocument(postId) {
   navigate('/document');
   window.dispatchEvent(new Event('navigated'));
 }
+
+function openSeries(seriesId) {
+  if (seriesId == null) return;
+  navigate(`/series/${seriesId}`);
+  window.dispatchEvent(new Event('navigated'));
+}
+
 // Instagram range: tallest 4:5 (0.8), widest 1.91:1
 const clampRatio = (r) => Math.min(Math.max(r || 0.8, 0.8), 1.91);
 
-// Portrait box, autoplays muted when visible, click opens the Reels page
-function FeedVideo({ post }) {
+function FeedVideo({ post, onDoubleLike }) {
   const boxRef = useRef(null);
   const videoRef = useRef(null);
   const [landscape, setLandscape] = useState(false);
-
   const [ratio, setRatio] = useState(null);
 
   useEffect(() => {
@@ -1041,13 +1085,13 @@ function FeedVideo({ post }) {
     return () => io.disconnect();
   }, []);
 
-
   return (
-    <div
+    <DoubleTapArea
       ref={boxRef}
       className={`hp-video-frame ${landscape ? 'landscape' : ''}`}
-      style={ratio ? { aspectRatio: clampRatio(ratio) } : undefined}
-      onClick={() => openReel(post.id)}
+      style={{ position: 'relative', ...(ratio ? { aspectRatio: clampRatio(ratio) } : {}) }}
+      onSingleTap={() => openReel(post.id)}
+      onDoubleTap={onDoubleLike}
       role="button"
       tabIndex={0}
       aria-label="Open Short Video"
@@ -1067,7 +1111,7 @@ function FeedVideo({ post }) {
         }}
       />
       <span className="hp-video-badge"><Play size={12} fill="currentColor" /> Watch Short Video</span>
-    </div>
+    </DoubleTapArea>
   );
 }
 // ─── Text-based post bodies ────────────────────────────────────────────────
@@ -1197,9 +1241,12 @@ function DocumentCard({ post, onOpen }) {
 // FEED POST
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate, onHelpful, onLearned, onDiscuss }) {
+export function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate, onHelpful, onLearned, onDiscuss, hideSeriesButton, onSeriesAdded }) {
   const [showMenu, setShowMenu] = useState(false);
-
+  const [showShare, setShowShare] = useState(false);
+  const [showSeriesPicker, setShowSeriesPicker] = useState(false);
+  const [addingToSeries, setAddingToSeries] = useState(false);
+  const [seriesMsg, setSeriesMsg] = useState('');
   const [activeActionTooltip, setActiveActionTooltip] = useState('');
   const longPressTimer = useRef(null);
   const [imgRatio, setImgRatio] = useState(null);
@@ -1215,6 +1262,28 @@ function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate,
   const endLongPress = () => {
     clearTimeout(longPressTimer.current);
     setActiveActionTooltip('');
+  };
+
+
+  const handlePickSeries = async (series, partNumber) => {
+    if (addingToSeries) return;
+    setAddingToSeries(true);
+    setSeriesMsg('');
+    try {
+      await seriesService.addPostToSeries(series.id, partNumber, post.id);
+      await seriesService.getMySeries();            // badge cache refresh
+      onSeriesAdded?.(post.id, {
+        seriesId: series.id,
+        seriesName: series.name,
+        partNumber,
+      });
+      setShowSeriesPicker(false);
+      setShowMenu(false);
+    } catch (err) {
+      setSeriesMsg(err.message || 'Could not add to series.');
+    } finally {
+      setAddingToSeries(false);
+    }
   };
 
   const formatCount = (n) => {
@@ -1241,9 +1310,22 @@ function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate,
     creatorId != null &&
     String(currentUserId) === String(creatorId);
   const isDocument = isDocumentPost(post);
+  const seriesInfo = getPostSeriesInfo(post);
   const isTextKind =
     !isDocument && ['text', 'article', 'question', 'achievement'].includes(post.kind);
 
+    // Must come AFTER isOwnPost, isDocument, seriesInfo and isTextKind
+  const canAddToSeries =
+    isOwnPost &&
+    !seriesInfo &&
+    !isDocument &&
+    !isTextKind &&
+    (post.media?.type === 'image' || post.media?.type === 'video') &&
+    /^\d+$/.test(String(post.id));
+    
+  const doubleTapLike = () => {
+    if (!post.appreciated) onAppreciate?.(post.id);   // only ADD, never remove
+  };
   // ── Learning tracking (images + text-style posts) ──
   // Videos are tracked in ReelsPage, documents in the document viewer.
   const trackType = isDocument
@@ -1333,6 +1415,11 @@ function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate,
           <span key={tag} className="hp-post-tag">{tag}</span>
         ))}
       </div>
+      <SeriesExploreButton
+        info={seriesInfo}
+        variant="light"
+        hideButton={hideSeriesButton}
+      />
 
       {/* Caption */}
       {post.kind === 'text' && <TextPostBody post={post} />}
@@ -1349,15 +1436,17 @@ function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate,
       {isTextKind ? null : isDocument ? (
         <DocumentCard post={post} onOpen={openDocument} />
       ) : post.media.type === 'video' ? (
-        <FeedVideo post={post} />
+        <FeedVideo post={post} onDoubleLike={doubleTapLike} />
       ) : post.media.type === 'image' && post.media.src ? (
-        <div
+        <DoubleTapArea
           className="hp-post-image-wrapper hp-image-clickable"
           style={{
             '--bg': `url(${post.media.src})`,
             aspectRatio: imgRatio ? clampRatio(imgRatio) : '4 / 5',
+            position: 'relative',
           }}
-          onClick={() => openImage(post.id)}
+          onSingleTap={() => openImage(post.id)}
+          onDoubleTap={doubleTapLike}
           role="button"
           tabIndex={0}
           onKeyDown={(e) => { if (e.key === 'Enter') openImage(post.id); }}
@@ -1371,7 +1460,7 @@ function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate,
             onLoad={(e) => setImgRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
           />
           <span className="hp-image-badge">Tap to view full image</span>
-        </div>
+        </DoubleTapArea>
       ) : null}
 
       {/* Action row */}
@@ -1490,6 +1579,25 @@ function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate,
             />
             <span className="hp-action-count">{formatCount(post.comments ?? 0)}</span>
           </button>
+          {/* Share */}
+          <button
+            className="hp-action-btn hp-share-btn"
+            onClick={() => setShowShare(true)}
+            onTouchStart={() => startLongPress('Share')}
+            onTouchEnd={endLongPress}
+            onTouchMove={endLongPress}
+            onTouchCancel={endLongPress}
+            onMouseEnter={() => setActiveActionTooltip('Share')}
+            onMouseLeave={endLongPress}
+            onContextMenu={(e) => e.preventDefault()}
+            title="Share"
+            aria-label="Share post"
+          >
+            <span className="hp-action-tooltip" role="tooltip">
+              {activeActionTooltip === 'Share' ? 'Share' : ''}
+            </span>
+            <Share2 size={20} aria-hidden="true" />
+          </button>
 
         </div>
 
@@ -1518,29 +1626,55 @@ function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate,
         </button> */}
 
         {/* More */}
-        <button
-          className="hp-post-more-btn"
-          onClick={() => setShowMenu(v => !v)}
-          onTouchStart={() => startLongPress('More')}
-          onTouchEnd={endLongPress}
-          onTouchMove={endLongPress}
-          onTouchCancel={endLongPress}
-          onMouseEnter={() => setActiveActionTooltip('More')}
-          onMouseLeave={endLongPress}
-          onContextMenu={(e) => e.preventDefault()}
-          aria-label="More post options"
-          aria-haspopup="true"
-          aria-expanded={showMenu}
-        >
-          <span className="hp-action-tooltip" role="tooltip">
-            {activeActionTooltip === 'More' ? 'More' : ''}
-          </span>
-          <MoreHorizontal
-            size={21}
-            aria-hidden="true"
-          />
-        </button>
+        <div style={{ position: 'relative' }}>
+          <button
+            className="hp-post-more-btn"
+            onClick={() => setShowMenu((v) => !v)}
+            aria-label="More post options"
+            aria-haspopup="true"
+            aria-expanded={showMenu}
+          >
+            <MoreHorizontal size={21} aria-hidden="true" />
+          </button>
+
+          {showMenu && (
+            <div className="hp-more-menu" role="menu">
+              {canAddToSeries ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="hp-more-item"
+                  onClick={() => { setShowMenu(false); setShowSeriesPicker(true); }}
+                >
+                  <Layers size={15} aria-hidden="true" /> Add to series
+                </button>
+              ) : (
+                <span className="hp-more-empty">No actions available</span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
+      {showShare && (
+        <ShareSheet
+          postId={post.id}
+          caption={post.caption || post.title || post.content}
+          onClose={() => setShowShare(false)}
+        />
+      )}
+      {showSeriesPicker && (
+        <div className="hp-series-pick-wrap">
+          <p className="hp-series-pick-title">Add this post to a series</p>
+          <SeriesPicker
+            defaultOpen
+            hideTrigger
+            onPick={handlePickSeries}
+            onClose={() => setShowSeriesPicker(false)}
+          />
+          {addingToSeries && <p className="hp-series-pick-note">Adding...</p>}
+          {seriesMsg && <p className="hp-series-pick-note error" role="alert">{seriesMsg}</p>}
+        </div>
+      )}
     </article>
   );
 }
@@ -1576,7 +1710,7 @@ function timeAgo(dateStr) {
 // ─────────────────────────────────────────────────────────────────────────────
 // RIGHT SIDEBAR
 // ─────────────────────────────────────────────────────────────────────────────
-function RightSidebar({ user, isOpen, onClose }) {
+export function RightSidebar({ user, isOpen, onClose }) {
   const [search, setSearch] = useState('');
   const [followed, setFollowed] = useState(new Set());
   const [growthTab, setGrowthTab] = useState('Learning');
@@ -2569,6 +2703,7 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   const [selectedSkills, setSelectedSkills] = useState([]);
   const [showSkillPicker, setShowSkillPicker] = useState(false);
   const [validNames, setValidNames] = useState(null);
+  const [selectedSeries, setSelectedSeries] = useState(null); // { seriesId, seriesName, partNumber }
 
   const skillIdMapRef = useRef(null);
 
@@ -2598,6 +2733,11 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
     setSelectedType(type);
     setPostError('');
     setSelectedFile(null);
+
+    // Series fakt Photos ane Short Video mate
+    if (!['photos', 'short_video'].includes(type)) {
+      setSelectedSeries(null);
+    }
 
     setPostData((prev) => ({
       ...prev,
@@ -2680,6 +2820,12 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   const handlePost = async () => {
     if (isPosting) return;
 
+    // ── Series validation (series fakt photos / short video ma) ──
+    if (selectedSeries && !['photos', 'short_video'].includes(selectedType)) {
+      setPostError('Series is only available for photos and short videos.');
+      return;
+    }
+
     // ── Validation ──
     if (selectedSkills.length === 0) {
       setPostError('Please choose at least one skill for your post.');
@@ -2723,6 +2869,11 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
       setPostError('Please choose a file before posting.');
       return;
     }
+    // Series fakt photos / short video ma. Normal post ma null.
+    const seriesIdToSend =
+      selectedSeries && ['photos', 'short_video'].includes(selectedType)
+        ? selectedSeries.seriesId
+        : null;
 
     setIsPosting(true);
     setPostError('');
@@ -2748,7 +2899,8 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
         newPost = await homePostService.createImagePost(
           caption.trim(),
           postData.files[0],
-          skillIds
+          skillIds,
+          seriesIdToSend
         );
         if (!newPost.creator?.name) newPost = { ...newPost, creator: me };
 
@@ -2756,7 +2908,8 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
         newPost = await homePostService.createVideoPost(
           caption.trim(),
           postData.files[0],
-          skillIds
+          skillIds,
+          seriesIdToSend
         );
         if (!newPost.creator?.name) newPost = { ...newPost, creator: me };
 
@@ -2831,12 +2984,26 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           : selectedSkills[0],
       };
       postSkillCache.save(newPost.id, selectedSkills);
+
+      // ── Series: post ma seriesId already gayu che, fakt badge mate cache refresh ──
+      if (seriesIdToSend != null) {
+        try {
+          await seriesService.getMySeries();   // cache + part number refresh
+        } catch { /* badge fallback niche */ }
+
+        newPost = {
+          ...newPost,
+          series:
+            seriesService.getSeriesForPost(newPost.id) ?? { ...selectedSeries },
+        };
+      }
       onPostCreated?.(newPost);
 
       // ── Reset composer ──
       setPostData({ type: 'text', content: '', title: '', subtitle: '', description: '', files: [] });
       setCaption('');
       setSelectedType('text');
+      setSelectedSeries(null);
       setSelectedFile(null);
       setSelectedSkills([]);
       previewFiles.forEach(({ url }) => URL.revokeObjectURL(url));
@@ -3174,7 +3341,9 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
             {label}
           </button>
         ))}
-
+        {['photos', 'short_video'].includes(selectedType) && (
+          <SeriesPicker value={selectedSeries} onChange={setSelectedSeries} />
+        )}
       </div>
 
       {/* ─────────────────────────────
@@ -3355,7 +3524,7 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
       ),
     ]);
 
-    return mappedPosts.map((p, i) => {
+    const withReactions = mappedPosts.map((p, i) => {
       const cached = getCachedFlags(p.id);
       const reactions =
         reactionResults[i].status === 'fulfilled'
@@ -3367,6 +3536,10 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
           : { learned: cached.learned };
       return { ...p, ...reactions, ...learned };
     });
+
+    // show real names instead of usernames
+    const named = await homePostService.resolveCreatorNames(withReactions);
+    return homePostService.attachCommentCounts(named);
   }, []);
 
   // ── Page 1 ──
@@ -3383,10 +3556,11 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
         const currentUserId = authUser?.id ?? authUser?.userId ?? authUser?._id ?? null;
 
         const [feedRes, profileData, connectionMap, idToName] = await Promise.all([
-          homePostService.getPersonalizedFeed(null),       // throws on error
+          homePostService.getPersonalizedFeed(null),
           getProfile.getProfile().catch(() => null),
           connectionService.getConnectionMap(currentUserId).catch(() => new Map()),
           profileService.fetchSkillIdToNameMap().catch(() => ({})),
+          seriesService.getMySeries().catch(() => []),
         ]);
 
         if (cancelled) return;
@@ -3585,6 +3759,16 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
       p.id !== id ? p : { ...p, liked: !p.liked, likes: p.liked ? p.likes - 1 : p.likes + 1 }
     ));
   }, []);
+
+  const handleSeriesAdded = useCallback((postId, series) => {
+  setPosts((prev) =>
+    prev.map((p) =>
+      String(p.id) !== String(postId)
+        ? p
+        : { ...p, seriesId: series.seriesId, series }
+    )
+  );
+}, []);
 
   const handleSave = useCallback((id) => {
     setPosts(prev => prev.map(p =>
@@ -3876,10 +4060,12 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
 
       if (incoming.length === 0) return;
 
-      setPosts(prev => {
-        const existingIds = new Set(prev.map(p => String(p.id)));
-        const fresh = incoming.filter(p => !existingIds.has(String(p.id)));
-        return fresh.length > 0 ? [...fresh, ...prev] : prev;
+      homePostService.resolveCreatorNames(incoming).then((named) => {
+        setPosts(prev => {
+          const existingIds = new Set(prev.map(p => String(p.id)));
+          const fresh = named.filter(p => !existingIds.has(String(p.id)));
+          return fresh.length > 0 ? [...fresh, ...prev] : prev;
+        });
       });
     });
 
@@ -4002,10 +4188,11 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
           user={user}
           profileAvatar={feedProfileAvatar}
           profileName={feedProfileName}
-          onPostCreated={(newPost) => {
+          onPostCreated={async (newPost) => {
+            const [withName] = await homePostService.resolveCreatorNames([newPost]);
             setPosts((previousPosts) => [
-              newPost,
-              ...previousPosts.filter((p) => String(p.id) !== String(newPost.id)),
+              withName,
+              ...previousPosts.filter((p) => String(p.id) !== String(withName.id)),
             ]);
             setActiveTab('For You');
           }}
@@ -4066,6 +4253,7 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
               onHelpful={handleHelpful}
               onLearned={handleLearned}
               onDiscuss={handleDiscuss}
+              onSeriesAdded={handleSeriesAdded}
             />
           ))
         )}

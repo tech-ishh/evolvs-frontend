@@ -1,16 +1,19 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  Home, Compass, BookOpen, MessageCircle, Users, User,
+  Home, Compass, BookOpen, MessageCircle, User,
   LogOut, Search, MoreHorizontal, Pin,
   Image, Paperclip, Smile, Send, ChevronLeft,
-  CheckCheck, Check, X, Menu, Plus
+  CheckCheck, Check, X, Menu, Plus, FileText, Film, Download
 } from 'lucide-react';
 import { authService } from '../../services/authService.js';
-import { messageService, normaliseMessage } from '../../services/messageService.js';
+import {
+  messageService, normaliseMessage, getFileKind, attachmentLabel
+} from '../../services/messageService.js';
 import socketService from '../../services/socketService.js';
 import { notificationService } from '../../services/notificationService.js';
 import { isMessageNotification } from '../../components/hooks/useNotificationCount.jsx';
 import { navigate } from '../../utils/navigate.js';
+import EmojiPicker from 'emoji-picker-react';
 import './MessagesPage.css';
 
 
@@ -109,7 +112,7 @@ function ConversationItem({ conv, isActive, onClick }) {
           <span className="mp-conv-time">{conv.timestamp}</span>
         </div>
         <div className="mp-conv-bottom">
-          <span className={`mp-conv-preview${conv.unreadCount > 0 ? ' unread' : ''}`}>
+          <span className={`mp-conv-preview${conv.unreadCount > 0 ? ' unread' : ''}${isEmojiOnly(conv.lastMessage) ? ' mp-preview-emoji' : ''}`}>
             {conv.lastMessage}
           </span>
           {conv.unreadCount > 0 && (
@@ -150,23 +153,66 @@ function LearningGoalCard({ card }) {
     </div>
   );
 }
+// true when the text is ONLY emojis (max 3), like WhatsApp
+const EMOJI_ONLY_RE = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200D|\uFE0F|\p{Regional_Indicator})+$/u;
+
+const isEmojiOnly = (text = '') => {
+  const t = text.trim();
+  if (!t || !EMOJI_ONLY_RE.test(t)) return false;
+  // count emojis (grapheme clusters), allow up to 3
+  const count = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)].length;
+  return count <= 3;
+};
+
+// ─── Attachment helpers ───────────────────────────────────────────────────────
+const fileExt = (name = '') =>
+  name.includes('.') ? name.split('.').pop().toUpperCase() : 'FILE';
+
+const fileSize = (bytes) => {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+};
+
+// ─── Attachment viewer (image / video / document) ─────────────────────────────
+function AttachmentView({ attachment }) {
+  const { kind, url, name, size } = attachment;
+
+  if (kind === 'image') {
+    return (
+      <a href={url} target="_blank" rel="noreferrer" className="mp-att-img-link">
+        <img className="mp-att-img" src={url} alt={name || 'image'} />
+      </a>
+    );
+  }
+
+  if (kind === 'video') {
+    return <video className="mp-att-video" src={url} controls preload="metadata" playsInline />;
+  }
+
+  const sub = [fileExt(name), fileSize(size)].filter(Boolean).join(' · ');
+
+  return (
+    <a className="mp-att-doc" href={url} target="_blank" rel="noreferrer" download>
+      <span className="mp-att-doc-ico"><FileText size={22} /></span>
+      <span className="mp-att-doc-meta">
+        <span className="mp-att-doc-name">{name || 'Document'}</span>
+        {sub && <span className="mp-att-doc-sub">{sub}</span>}
+      </span>
+      <Download size={18} className="mp-att-doc-dl" />
+    </a>
+  );
+}
 
 // ─── Single message bubble ────────────────────────────────────────────────────
 function MessageBubble({ msg, conv }) {
   const isMe = msg.sender === 'me';
 
-  // Tick icon: faded while sending, faded when delivered, solid when read
   const renderStatus = () => {
     if (!isMe) return null;
-    if (msg.status === 'sending') {
-      return <Check size={13} className="mp-msg-status" style={{ opacity: 0.25 }} />;
-    }
-    if (msg.status === 'delivered') {
-      return <Check size={13} className="mp-msg-status" style={{ opacity: 0.5 }} />;
-    }
-    if (msg.status === 'read') {
-      return <CheckCheck size={13} className="mp-msg-status" />;
-    }
+    if (msg.status === 'sending') return <Check size={13} className="mp-msg-status" style={{ opacity: 0.25 }} />;
+    if (msg.status === 'delivered') return <Check size={13} className="mp-msg-status" style={{ opacity: 0.5 }} />;
+    if (msg.status === 'read') return <CheckCheck size={13} className="mp-msg-status" />;
     return null;
   };
 
@@ -188,7 +234,13 @@ function MessageBubble({ msg, conv }) {
         {msg.type === 'learning-card' ? (
           <LearningGoalCard card={msg.card} />
         ) : (
-          <div className="mp-bubble">{msg.text}</div>
+          <div
+            className={`mp-bubble${msg.attachment ? ' mp-bubble-att' : ''}${!msg.attachment && isEmojiOnly(msg.text) ? ' mp-bubble-emoji' : ''
+              }`}
+          >
+            {msg.attachment && <AttachmentView attachment={msg.attachment} />}
+            {msg.text ? <div>{msg.text}</div> : null}
+          </div>
         )}
         <div className="mp-msg-meta">
           <span className="mp-msg-time">{msg.timestamp}</span>
@@ -202,29 +254,108 @@ function MessageBubble({ msg, conv }) {
 }
 
 // ─── Message Composer ─────────────────────────────────────────────────────────
-function MessageComposer({ onSend }) {
+const MAX_MB = { image: 10, video: 50, document: 20 }; // match your backend limits
+
+function MessageComposer({ onSend, onSendFile }) {
   const [text, setText] = useState('');
   const textareaRef = useRef(null);
-  const [soon, setSoon] = useState(false);
-  const soonTimer = useRef(null);
+  const imageInputRef = useRef(null);
+  const docInputRef = useRef(null);
 
-  const showComingSoon = useCallback(() => {
-    setSoon(true);
-    clearTimeout(soonTimer.current);
-    soonTimer.current = setTimeout(() => setSoon(false), 1800);
+  const [notice, setNotice] = useState('');
+  const noticeTimer = useRef(null);
+  const [pending, setPending] = useState(null); // { file, kind, previewUrl }
+
+  const [showEmoji, setShowEmoji] = useState(false);
+  const emojiWrapRef = useRef(null);
+
+  const [attachOpen, setAttachOpen] = useState(false);
+  const attachWrapRef = useRef(null);
+
+  const showNotice = useCallback((msg) => {
+    setNotice(msg);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(''), 3000);
   }, []);
 
-  useEffect(() => () => clearTimeout(soonTimer.current), []);
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
 
-  const handleSend = useCallback(() => {
+  // free the preview blob when it is replaced/removed
+  useEffect(() => () => {
+    if (pending?.previewUrl) URL.revokeObjectURL(pending.previewUrl);
+  }, [pending]);
+
+  // close emoji picker on outside click / Escape
+  useEffect(() => {
+    if (!showEmoji) return;
+    const onDown = (e) => {
+      if (emojiWrapRef.current && !emojiWrapRef.current.contains(e.target)) setShowEmoji(false);
+    };
+    const onKey = (e) => e.key === 'Escape' && setShowEmoji(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showEmoji]);
+
+  // close attach menu on outside click / Escape
+  useEffect(() => {
+    if (!attachOpen) return;
+    const onDown = (e) => {
+      if (attachWrapRef.current && !attachWrapRef.current.contains(e.target)) setAttachOpen(false);
+    };
+    const onKey = (e) => e.key === 'Escape' && setAttachOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [attachOpen]);
+
+  const handlePick = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allows picking the same file again
+    if (!file) return;
+
+    const kind = getFileKind(file);
+    if (file.size > MAX_MB[kind] * 1024 * 1024) {
+      showNotice(`${kind} must be under ${MAX_MB[kind]} MB`);
+      return;
+    }
+    setPending({ file, kind, previewUrl: kind === 'image' ? URL.createObjectURL(file) : '' });
+    textareaRef.current?.focus();
+  };
+
+  const resetBox = () => {
+    setText('');
+    setShowEmoji(false);
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+  };
+
+  const handleSend = useCallback(async () => {
     const trimmed = text.trim();
+
+    if (pending) {
+      const { file } = pending;
+      setPending(null);
+      resetBox();
+      try {
+        await onSendFile(file, trimmed);
+      } catch (err) {
+        showNotice(err?.message || 'Upload failed');
+      }
+      return;
+    }
+
     if (!trimmed) return;
     onSend(trimmed);
-    setText('');
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
-  }, [text, onSend]);
+    resetBox();
+  }, [text, pending, onSend, onSendFile, showNotice]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -242,52 +373,147 @@ function MessageComposer({ onSend }) {
     }
   };
 
+  const handleEmojiClick = (emojiData) => {
+    const emoji = emojiData.emoji;
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    setText((prev) => prev.slice(0, start) + emoji + prev.slice(end));
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      const pos = start + emoji.length;
+      el.setSelectionRange(pos, pos);
+    });
+  };
+
   return (
     <div className="mp-composer">
-      {soon && (
-        <div className="mp-coming-soon" role="status" aria-live="polite">
-          Coming soon
+      {notice && (
+        <div className="mp-coming-soon" role="status" aria-live="polite">{notice}</div>
+      )}
+
+      {/* selected file preview */}
+      {pending && (
+        <div className="mp-pending">
+          {pending.kind === 'image' ? (
+            <img src={pending.previewUrl} alt="" className="mp-pending-thumb" />
+          ) : (
+            <span className="mp-pending-ico">
+              {pending.kind === 'video' ? <Film size={20} /> : <FileText size={20} />}
+            </span>
+          )}
+          <span className="mp-pending-name">{pending.file.name}</span>
+          <button type="button" className="mp-pending-x" onClick={() => setPending(null)} aria-label="Remove file">
+            <X size={14} />
+          </button>
         </div>
       )}
+
+      {/* hidden file inputs */}
+      <input
+        ref={docInputRef}
+        type="file"
+        hidden
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
+        onChange={handlePick}
+      />
+      <input
+        ref={imageInputRef}
+        type="file"
+        hidden
+        accept="image/*,video/*"
+        onChange={handlePick}
+      />
+
       <div className="mp-composer-inner">
-        <div className="mp-composer-actions">
-          <button type="button" className="mp-composer-icon-btn" aria-label="Attach file"
-            onClick={showComingSoon}>
-            <Paperclip size={17} />
+        {/* + button with attach menu */}
+        <div className="mp-attach-wrap" ref={attachWrapRef}>
+          <button
+            type="button"
+            className={`mp-attach-btn${attachOpen ? ' open' : ''}`}
+            aria-label="Attach"
+            aria-expanded={attachOpen}
+            onClick={() => { setAttachOpen((v) => !v); setShowEmoji(false); }}
+          >
+            <Plus size={22} />
           </button>
-          <button type="button" className="mp-composer-icon-btn" aria-label="Send image"
-            onClick={showComingSoon}>
-            <Image size={17} />
-          </button>
-          <button type="button" className="mp-composer-icon-btn" aria-label="Emoji"
-            onClick={showComingSoon}>
-            <Smile size={17} />
-          </button>
+
+          {attachOpen && (
+            <div className="mp-attach-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setAttachOpen(false); imageInputRef.current?.click(); }}
+              >
+                <span className="mp-attach-ico photo"><Image size={18} /></span>
+                Photo or video
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setAttachOpen(false); docInputRef.current?.click(); }}
+              >
+                <span className="mp-attach-ico doc"><FileText size={18} /></span>
+                Document
+              </button>
+            </div>
+          )}
         </div>
 
-        <textarea
-          ref={textareaRef}
-          className="mp-composer-textarea"
-          placeholder="Write a message..."
-          value={text}
-          onChange={handleInput}
-          onKeyDown={handleKeyDown}
-          rows={1}
-          aria-label="Message input"
-        />
+        {/* text field with emoji button inside */}
+        <div className="mp-composer-field">
+          <textarea
+            ref={textareaRef}
+            className="mp-composer-textarea"
+            placeholder={pending ? 'Add a caption…' : 'Write a message...'}
+            value={text}
+            onChange={handleInput}
+            onKeyDown={handleKeyDown}
+            rows={1}
+            aria-label="Message input"
+          />
+
+          <div className="mp-emoji-wrap" ref={emojiWrapRef}>
+            <button
+              type="button"
+              className="mp-composer-icon-btn"
+              aria-label="Emoji"
+              aria-expanded={showEmoji}
+              onClick={() => { setShowEmoji((v) => !v); setAttachOpen(false); }}
+            >
+              <Smile size={20} />
+            </button>
+
+            {showEmoji && (
+              <div className="mp-emoji-popover">
+                <EmojiPicker
+                  onEmojiClick={handleEmojiClick}
+                  width={320}
+                  height={380}
+                  lazyLoadEmojis
+                  skinTonesDisabled
+                  previewConfig={{ showPreview: false }}
+                />
+              </div>
+            )}
+          </div>
+        </div>
 
         <button
+          type="button"
           className="mp-send-btn"
           onClick={handleSend}
-          disabled={!text.trim()}
+          disabled={!text.trim() && !pending}
           aria-label="Send message"
         >
-          <Send size={16} />
+          <Send size={18} />
         </button>
       </div>
     </div>
   );
 }
+
 // ─── New Chat Panel (search connections → start conversation) ─────────────────
 function NewChatPanel({ onPick, onClose }) {
   const [q, setQ] = useState('');
@@ -358,86 +584,190 @@ function NewChatPanel({ onPick, onClose }) {
   );
 }
 
-// ─── Chat Window ──────────────────────────────────────────────────────────────
-function ChatWindow({ conv, messages, onSend, onBack, chatOpen, onMenu, loading }) {
+function ChatWindow({
+  conv, messages, onSend, onSendFile, onBack, chatOpen, onMenu, loading,
+  isPinned, onTogglePin, onMarkRead,
+}) {
   const endRef = useRef(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [term, setTerm] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
+
+  // reset the little panels when another conversation is opened
+  useEffect(() => {
+    setSearchOpen(false); setTerm(''); setMenuOpen(false); setMediaOpen(false);
+  }, [conv?.id]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    if (!term) endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, term]);
 
   if (!conv) {
     return (
       <div className={`mp-chat${chatOpen ? ' chat-open' : ''}`}>
         <div className="mp-empty-chat">
-          <div className="mp-empty-chat-icon">
-            <MessageCircle size={28} />
-          </div>
+          <div className="mp-empty-chat-icon"><MessageCircle size={28} /></div>
           <p>Select a conversation to start chatting</p>
         </div>
       </div>
     );
   }
 
+  const openProfile = () => {
+    if (!conv.userId) return;
+    navigate(`/profile/${conv.userId}`);
+  };
+
+  const q = term.trim().toLowerCase();
+  const visible = q
+    ? messages.filter((m) =>
+      (m.text || '').toLowerCase().includes(q) ||
+      (m.attachment?.name || '').toLowerCase().includes(q))
+    : messages;
+
+  const mediaItems = messages.filter((m) => m.attachment);
+  const photosVideos = mediaItems.filter((m) => m.attachment.kind !== 'document');
+  const docs = mediaItems.filter((m) => m.attachment.kind === 'document');
+
   return (
     <div className={`mp-chat${chatOpen ? ' chat-open' : ''}`}>
-      {/* Header */}
       <header className="mp-chat-header">
-        <button
-          type="button"
-          className="mp-back-btn"
-          onClick={onBack}
-          aria-label="Back to conversations"
-        >
+        <button type="button" className="mp-back-btn" onClick={onBack} aria-label="Back to conversations">
           <ChevronLeft size={20} />
         </button>
-        <button
-          type="button"
-          className="mp-mobile-menu-btn"
-          onClick={onMenu}
-          aria-label="Open navigation menu"
-        >
+        <button type="button" className="mp-mobile-menu-btn" onClick={onMenu} aria-label="Open navigation menu">
           <Menu size={22} />
         </button>
-        <ConvAvatar src={conv.avatar} name={conv.user} size={40} online={conv.online} />
 
-        <div className="mp-chat-header-info">
-          <div className="mp-chat-header-name">{conv.user}</div>
-          {/* <div className={`mp-chat-header-status${!conv.online ? ' offline' : ''}`}>
-            <span className="mp-chat-header-status-dot" />
-            {conv.online ? 'Online' : 'Offline'}
-          </div> */}
-        </div>
+        {/* avatar + name → user profile */}
+        <button type="button" className="mp-chat-header-profile" onClick={openProfile} aria-label={`View ${conv.user}'s profile`}>
+          <ConvAvatar src={conv.avatar} name={conv.user} size={40} online={conv.online} />
+          <div className="mp-chat-header-info">
+            <div className="mp-chat-header-name">{conv.user}</div>
+          </div>
+        </button>
 
         <div className="mp-chat-header-actions">
-          <button className="mp-header-action-btn" aria-label="Search messages"><Search size={18} /></button>
-          <button className="mp-header-action-btn" aria-label="Pin conversation"><Pin size={18} /></button>
-          <button className="mp-header-action-btn" aria-label="Media"><Image size={18} /></button>
-          <button className="mp-header-action-btn" aria-label="More options"><MoreHorizontal size={18} /></button>
+          <button
+            type="button"
+            className={`mp-header-action-btn${searchOpen ? ' active' : ''}`}
+            aria-label="Search messages"
+            onClick={() => { setSearchOpen((v) => !v); setTerm(''); }}
+          >
+            <Search size={18} />
+          </button>
+
+          <button
+            type="button"
+            className={`mp-header-action-btn${isPinned ? ' active' : ''}`}
+            aria-label={isPinned ? 'Unpin conversation' : 'Pin conversation'}
+            onClick={onTogglePin}
+          >
+            <Pin size={18} fill={isPinned ? 'currentColor' : 'none'} />
+          </button>
+
+          <button
+            type="button"
+            className={`mp-header-action-btn${mediaOpen ? ' active' : ''}`}
+            aria-label="Media"
+            onClick={() => setMediaOpen((v) => !v)}
+          >
+            <Image size={18} />
+          </button>
+
+          <div className="mp-more-wrap">
+            <button
+              type="button"
+              className="mp-header-action-btn"
+              aria-label="More options"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <MoreHorizontal size={18} />
+            </button>
+
+            {menuOpen && (
+              <>
+                <button type="button" className="mp-more-backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
+                <div className="mp-more-menu" role="menu">
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); openProfile(); }}>
+                    View profile
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onMarkRead(); }}>
+                    Mark as read
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* Messages */}
-      <div className="mp-messages-area" role="log" aria-live="polite" aria-label="Messages">
-        <div className="mp-date-sep">
-          <span className="mp-date-sep-label">Today</span>
+      {searchOpen && (
+        <div className="mp-chat-search">
+          <Search size={15} />
+          <input
+            autoFocus
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder="Search in this chat…"
+          />
+          <button type="button" onClick={() => { setSearchOpen(false); setTerm(''); }} aria-label="Close search">
+            <X size={15} />
+          </button>
         </div>
+      )}
+
+      {mediaOpen && (
+        <div className="mp-media-panel">
+          <div className="mp-media-head">
+            <strong>Shared media</strong>
+            <button type="button" onClick={() => setMediaOpen(false)} aria-label="Close media"><X size={16} /></button>
+          </div>
+
+          {mediaItems.length === 0 && <p className="mp-media-empty">No media shared yet</p>}
+
+          {photosVideos.length > 0 && (
+            <div className="mp-media-grid">
+              {photosVideos.map((m) => (
+                <a key={m.id} href={m.attachment.url} target="_blank" rel="noreferrer" className="mp-media-tile">
+                  {m.attachment.kind === 'image'
+                    ? <img src={m.attachment.url} alt="" />
+                    : <video src={m.attachment.url} preload="metadata" />}
+                </a>
+              ))}
+            </div>
+          )}
+
+          {docs.map((m) => (
+            <a key={m.id} href={m.attachment.url} target="_blank" rel="noreferrer" className="mp-att-doc mp-media-doc">
+              <FileText size={20} />
+              <span className="mp-att-doc-name">{m.attachment.name || 'Document'}</span>
+            </a>
+          ))}
+        </div>
+      )}
+
+      <div className="mp-messages-area" role="log" aria-live="polite" aria-label="Messages">
+        <div className="mp-date-sep"><span className="mp-date-sep-label">Today</span></div>
 
         {loading && messages.length === 0 && (
-          <p style={{ textAlign: 'center', fontSize: 13, color: 'rgba(9,3,15,0.4)' }}>
-            Loading messages…
-          </p>
+          <p style={{ textAlign: 'center', fontSize: 13, color: 'rgba(9,3,15,0.4)' }}>Loading messages…</p>
         )}
 
-        {messages.map((msg) => (
+        {q && visible.length === 0 && (
+          <p style={{ textAlign: 'center', fontSize: 13, color: 'rgba(9,3,15,0.4)' }}>No messages found</p>
+        )}
+
+        {visible.map((msg) => (
           <MessageBubble key={msg.id} msg={msg} conv={conv} />
         ))}
 
         <div ref={endRef} />
       </div>
 
-      {/* Composer */}
-      <MessageComposer onSend={onSend} />
+      <MessageComposer onSend={onSend} onSendFile={onSendFile} />
     </div>
   );
 }
@@ -457,9 +787,19 @@ export default function MessagesPage() {
   const [chatOpen, setChatOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [newChatOpen, setNewChatOpen] = useState(false);
+  const [pinnedIds, setPinnedIds] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('mp-pinned') || '[]'); } catch { return []; }
+  });
 
   const activeConv = conversations.find((c) => c.id === activeId) ?? null;
   const activeMessages = (activeId && allMessages[activeId]) || [];
+
+  const togglePin = (id) =>
+    setPinnedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev];
+      try { localStorage.setItem('mp-pinned', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
 
   // Load conversations on mount
   useEffect(() => {
@@ -513,7 +853,7 @@ export default function MessagesPage() {
           found = true;
           return {
             ...c,
-            lastMessage: msg.text,
+            lastMessage: msg.text || attachmentLabel(msg.attachment),
             timestamp: msg.timestamp,
             unreadCount: isActive ? 0 : (c.unreadCount || 0) + 1,
           };
@@ -612,10 +952,12 @@ export default function MessagesPage() {
 
   // Filter conversations by search
   const q = searchQuery.toLowerCase();
-  const filteredConversations = conversations.filter((c) =>
-    (c.user || '').toLowerCase().includes(q) ||
-    (c.lastMessage || '').toLowerCase().includes(q)
-  );
+  const filteredConversations = conversations
+    .filter((c) =>
+      (c.user || '').toLowerCase().includes(q) ||
+      (c.lastMessage || '').toLowerCase().includes(q)
+    )
+    .sort((a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)));
 
   const handleSelectConversation = async (conv) => {
     setActiveId(conv.id);
@@ -665,6 +1007,46 @@ export default function MessagesPage() {
         ...prev,
         [convId]: (prev[convId] || []).filter((m) => m.id !== tempId),
       }));
+    }
+  }, [activeId, myId]);
+
+  const handleSendFile = useCallback(async (file, text) => {
+    if (!activeId) return;
+    const convId = activeId;
+    const tempId = `local-${Date.now()}`;
+    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    const attachment = {
+      url: URL.createObjectURL(file),   // instant local preview
+      kind: getFileKind(file),
+      name: file.name,
+      size: file.size,
+    };
+
+    const tempMsg = {
+      id: tempId, sender: 'me', text: text || '', timestamp: timeStr,
+      status: 'sending', type: 'attachment', attachment,
+    };
+
+    setAllMessages((prev) => ({ ...prev, [convId]: [...(prev[convId] || []), tempMsg] }));
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === convId ? { ...c, lastMessage: text || attachmentLabel(attachment), timestamp: timeStr } : c
+      )
+    );
+
+    try {
+      const saved = await messageService.sendAttachment(convId, file, text, myId);
+      const finalMsg = { ...saved, attachment: saved.attachment ?? attachment };
+      setAllMessages((prev) => ({
+        ...prev,
+        [convId]: (prev[convId] || []).map((m) => (m.id === tempId ? finalMsg : m)),
+      }));
+    } catch (err) {
+      setAllMessages((prev) => ({
+        ...prev,
+        [convId]: (prev[convId] || []).filter((m) => m.id !== tempId),
+      }));
+      throw err; // composer shows the error text
     }
   }, [activeId, myId]);
 
@@ -799,10 +1181,19 @@ export default function MessagesPage() {
         conv={activeConv}
         messages={activeMessages}
         onSend={handleSend}
+        onSendFile={handleSendFile}
         onBack={() => setChatOpen(false)}
         chatOpen={chatOpen}
         loading={msgLoading}
         onMenu={() => setMobileMenuOpen(true)}
+        isPinned={activeId ? pinnedIds.includes(activeId) : false}
+        onTogglePin={() => activeId && togglePin(activeId)}
+        onMarkRead={() => {
+          if (!activeConv) return;
+          markConvNotifsRead(activeConv);
+          messageService.markRead(activeConv.id).catch(() => { });
+          setConversations((prev) => prev.map((c) => (c.id === activeConv.id ? { ...c, unreadCount: 0 } : c)));
+        }}
       />
     </div>
   );

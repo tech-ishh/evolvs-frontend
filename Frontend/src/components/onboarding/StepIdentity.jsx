@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import { EASE_SMOOTH } from '../motionVariants';
-import { AGE_RANGES, COUNTRIES, GOAL_MAX, ROLES, ROLE_OTHER, validateUsername } from './onboardingData';
+import IdentityDetails from './IdentityDetails';
+import { AGE_RANGES, GENDERS, COUNTRIES, GOAL_MAX, ROLES, ROLE_OTHER, validateUsername } from './onboardingData';
 
 const USERNAME_MIN = 3;
 const USERNAME_MAX = 20;
@@ -157,7 +158,19 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
   };
 
   const pickRole = (role) => {
-    setDraft((d) => ({ ...d, role, customRole: role === ROLE_OTHER ? d.customRole : '' }));
+    setDraft((d) =>
+      d.role === role
+        ? d
+        : {
+          ...d,
+          role,
+          customRole: role === ROLE_OTHER ? d.customRole : '',
+          identityCategories: [],
+          identityDetails: {},
+          college: null,
+          school: null,
+        },
+    );
   };
 
   // Live checklist for the username field
@@ -318,16 +331,47 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
           <InlineError show={!!roleError} message="Pick the one that fits best." />
           <InlineError show={!!customRoleError} message="Tell us what describes you." />
         </div>
-
+        {/* ─── SUBCATEGORIES + DETAILS (new) ─── */}
+        <IdentityDetails draft={draft} setDraft={setDraft} />
         <div className="identity-row-secondary">
-          <div className="ob-field">
-            <span className="ob-field-label">COUNTRY</span>
-            <CountrySelect
-              value={draft.country}
-              onChange={(country) => setDraft((d) => ({ ...d, country }))}
-              invalid={!!countryError}
-            />
-            <InlineError show={!!countryError} message="Select your country." />
+          <div className="identity-col">
+            <div className="ob-field">
+              <span className="ob-field-label">COUNTRY</span>
+              <CountrySelect
+                value={draft.country}
+                onChange={(country) => setDraft((d) => ({ ...d, country }))}
+                invalid={!!countryError}
+              />
+              <InlineError show={!!countryError} message="Select your country." />
+            </div>
+
+            <div className="ob-field gender-field">
+              <span className="ob-field-label">
+                GENDER<span className="ob-field-optional">OPTIONAL</span>
+              </span>
+              <div className="ob-chip-row" role="group" aria-label="Gender">
+                {GENDERS.map((g) => {
+                  const selected = draft.gender === g.value;
+                  return (
+                    <motion.button
+                      key={g.value}
+                      type="button"
+                      className={`ob-chip ${selected ? 'selected' : ''}`}
+                      onClick={() =>
+                        setDraft((d) => ({ ...d, gender: d.gender === g.value ? '' : g.value }))
+                      }
+                      aria-pressed={selected}
+                      whileTap={{ scale: 0.98 }}
+                    >
+                      <span className="chip-check" aria-hidden="true">
+                        {selected && <Check size={11} strokeWidth={3} />}
+                      </span>
+                      {g.label}
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="ob-field">

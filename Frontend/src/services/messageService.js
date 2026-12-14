@@ -1,11 +1,8 @@
-
 import { forceLogout } from './sessionService.js';
 const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL ?? '';
 const BASE = `${API_BASE_URL}/api/messaging`;
 const TOKEN_KEYS = ['evolv_auth_token', 'token', 'accessToken', 'access_token'];
 
-
-// Check DevTools → Application → Local Storage and keep the key your login uses
 const getToken = () => {
   for (const key of TOKEN_KEYS) {
     const t = localStorage.getItem(key) || sessionStorage.getItem(key);
@@ -18,10 +15,13 @@ async function request(path, options = {}) {
   const token = getToken();
   const url = `${BASE}${path}`;
 
+  // For FormData the browser must set Content-Type (with the boundary) itself
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
+
   const res = await fetch(url, {
     ...options,
     headers: {
-      'Content-Type': 'application/json',
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
@@ -43,7 +43,6 @@ async function request(path, options = {}) {
   return payload;
 }
 
-// Backend sends { success, count, data: [...] }
 const toList = (res, key) => {
   if (Array.isArray(res)) return res;
   const d = res?.data;
@@ -55,11 +54,30 @@ const toList = (res, key) => {
 const formatTime = (d) =>
   d ? new Date(d).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '';
 
-// ── Backend shape → UI shape. Change field names ONLY here. ──
+// ── file helpers ──
+export const getFileKind = (file) =>
+  file?.type?.startsWith('image/') ? 'image'
+    : file?.type?.startsWith('video/') ? 'video'
+    : 'document';
+
+export const attachmentLabel = (att) => {
+  if (!att) return '';
+  if (att.kind === 'image') return '📷 Photo';
+  if (att.kind === 'video') return '🎥 Video';
+  return '📄 Document';
+};
+
+const detectKind = (mime = '', type = '', url = '') => {
+  const s = `${mime} ${type}`.toLowerCase();
+  if (s.includes('image')) return 'image';
+  if (s.includes('video')) return 'video';
+  if (/\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(url)) return 'image';
+  if (/\.(mp4|webm|mov|mkv)(\?|$)/i.test(url)) return 'video';
+  return 'document';
+};
+
 const normaliseConversation = (c = {}, myId) => {
   const participants = Array.isArray(c.participants) ? c.participants : [];
-
-  // pick the participant who is NOT me; fall back to the first one
   const other =
     participants.find((p) => String(p.userId) !== String(myId)) ??
     participants[0] ??
@@ -86,20 +104,38 @@ const normaliseConversation = (c = {}, myId) => {
 
 export const normaliseMessage = (m = {}, myId) => {
   const senderId = m.senderId ?? m.sender_id ?? m.sender?.id;
+
+  // attachment (field names guessed from common backends – adjust here if yours differ)
+  const att = m.attachment ?? m.file ?? {};
+  let url = m.attachmentUrl ?? m.fileUrl ?? m.mediaUrl ?? att.url ?? att.fileUrl ?? '';
+  if (url && url.startsWith('/')) url = `${API_BASE_URL}${url}`;
+
+  const attachment = url
+    ? {
+        url,
+        kind: detectKind(
+          att.mimeType ?? att.mimetype ?? m.mimeType ?? '',
+          att.type ?? m.attachmentType ?? m.type ?? '',
+          url
+        ),
+        name: att.fileName ?? att.originalName ?? att.name ?? m.fileName ?? url.split('/').pop(),
+        size: att.size ?? m.fileSize ?? null,
+      }
+    : null;
+
   return {
     id: m.id ?? m.messageId,
     sender: String(senderId) === String(myId) ? 'me' : 'them',
     text: m.text ?? m.content ?? m.message ?? '',
     timestamp: formatTime(m.createdAt ?? m.created_at) || m.timestamp || '',
     status: m.status ?? (m.readAt || m.isRead ? 'read' : 'delivered'),
-    type: m.type ?? 'text',
+    type: attachment ? 'attachment' : (m.type ?? 'text'),
+    attachment,
     card: m.card,
   };
 };
 
 export const messageService = {
-  // GET /messaging/conversations
-  // messageService
   async getConversations(myId) {
     const res = await request('/conversations');
     return toList(res, 'conversations').map((c) => normaliseConversation(c, myId));
@@ -116,29 +152,36 @@ export const messageService = {
     };
   },
 
-  // GET /messaging/conversations/:id/messages
   async getMessages(conversationId, myId) {
     const res = await request(`/conversations/${conversationId}/messages`);
     return toList(res, 'messages').map((m) => normaliseMessage(m, myId));
   },
 
-  // POST /messaging/conversations/:id/messages   body: { text }
   async sendMessage(conversationId, text, myId) {
     const res = await request(`/conversations/${conversationId}/messages`, {
       method: 'POST',
-      // some backends expect "content" instead of "text", so we send both
       body: JSON.stringify({ text, content: text }),
     });
     return normaliseMessage(res?.data?.message ?? res?.data ?? res, myId);
   },
 
-  // PATCH /messaging/conversations/:id/read
+  // POST /messaging/conversations/:id/messages/attachment  (form-data: content, file)
+  // Same endpoint for image, video and document.
+  async sendAttachment(conversationId, file, text, myId) {
+    const form = new FormData();
+    form.append('content', text || '');
+    form.append('file', file);
+    const res = await request(`/conversations/${conversationId}/messages/attachment`, {
+      method: 'POST',
+      body: form,
+    });
+    return normaliseMessage(res?.data?.message ?? res?.data ?? res, myId);
+  },
+
   async markRead(conversationId) {
     return request(`/conversations/${conversationId}/read`, { method: 'PATCH' });
   },
 
-  // GET /messaging/connections/search?search=kalpesh
-  // → [{ userId, name, username, avatarUrl }]
   async searchConnections(query) {
     const res = await request(`/connections/search?search=${encodeURIComponent(query)}`);
     return toList(res);

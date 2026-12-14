@@ -1,0 +1,25 @@
+.seb {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  box-sizing: border-box; pointer-events: auto;
+}
+.seb-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.seb-btn {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 2px;
+  padding: 4px 10px; border: none; border-radius: 20px;
+  background: #7c3aed; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: transform .15s ease, background .2s ease; flex-shrink: 0;
+}
+.seb-btn:hover { background: #6d28d9; transform: translateX(2px); }
+
+/* White card (My Posts) */
+.seb--light { margin: 0 12px 10px; padding: 6px 10px; border-radius: 20px;
+  background: rgba(124, 58, 237, .08); color: #7c3aed; }
+
+/* Dark / media overlay (Reels, Fullscreen) */
+.seb--dark { margin: 0 0 10px; padding: 6px 10px; border-radius: 20px;
+  background: rgba(0, 0, 0, .45); color: #fff; backdrop-filter: blur(6px);
+  max-width: calc(100% - 64px); }

@@ -23,6 +23,13 @@ function getRole(identities) {
   return primary?.name ?? '';
 }
 
+// Accepts several possible backend shapes
+const getCollegeName = (data) => {
+  const c = data?.college ?? data?.profile?.college ?? null;
+  if (!c) return data?.profile?.collegeName ?? '';
+  return typeof c === 'string' ? c : c.name ?? c.collegeName ?? '';
+};
+
 // Skill can be a string or an object like { name: "Python" }
 const skillName = (s) => (typeof s === 'string' ? s : s?.name ?? s?.skillName ?? '');
 
@@ -58,6 +65,7 @@ export default function PublicProfilePage({ username }) {
   const [curious, setCurious] = useState([]);
   const [posts, setPosts] = useState([]);
   const [tab, setTab] = useState('posts'); // 'posts' | 'reels'
+  const [college, setCollege] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -66,6 +74,7 @@ export default function PublicProfilePage({ username }) {
     setProfile(null);
     setStats(null);
     setIdentities([]);
+    setCollege('');
     setLearning([]);
     setCurious([]);
     setPosts([]);
@@ -81,6 +90,7 @@ export default function PublicProfilePage({ username }) {
         setProfile(data?.profile ?? null);
         setStats(data?.statistics ?? null);
         setIdentities(data?.identities ?? []);
+        setCollege(getCollegeName(data));
 
         // ⚠️ Adjust these keys to match what your backend returns
         setLearning(data?.skills?.learning ?? data?.learning ?? data?.currentlyLearning ?? []);
@@ -167,9 +177,10 @@ export default function PublicProfilePage({ username }) {
         {/* Identity */}
         <div className="sp-info">
           <h2 className="sp-name">{profile.fullName}</h2>
-          {(role || country) && (
+          {(role || country || college) && (
             <p className="sp-meta">
               {role && <span>🎓 {role}</span>}
+              {college && <span>🏫 {college}</span>}
               {country && <span>{country.flag} {country.name}</span>}
             </p>
           )}

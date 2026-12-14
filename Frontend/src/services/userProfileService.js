@@ -1,6 +1,15 @@
 const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL ?? '';
 const TOKEN_KEY = 'evolv_auth_token';
 
+export const formatGender = (g) => {
+  const v = String(g ?? '').trim();
+  if (!v) return '';
+  const map = { PREFER_NOT_TO_SAY: 'Prefer not to say' };
+  const key = v.toUpperCase();
+  if (map[key]) return map[key];
+  return v.charAt(0).toUpperCase() + v.slice(1).toLowerCase().replace(/_/g, ' ');
+};
+
 const getToken = () =>
   localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || null;
 
@@ -120,6 +129,7 @@ function normaliseProfile(raw, fallbackId) {
     username: p.username ?? '',
     avatar: p.avatarUrl ?? p.avatar ?? p.profileImage ?? '',
     bio: p.bio ?? p.about ?? p.description ?? '',
+    gender: p.gender ?? null,
     field: p.role ?? p.field ?? p.headline ?? 'Community Member',
     connectionsCount,
     skills: toSkillList(p.skills ?? root.skills ?? p.interests),
@@ -131,6 +141,15 @@ export const userProfileService = {
     if (!PROFILE_ENDPOINT) return null;
     const raw = await request(PROFILE_ENDPOINT(userId));
     return normaliseProfile(raw, userId);
+  },
+    /** Another user's college. Returns { id, name } or null. */
+  async getUserCollege(userId) {
+    const raw = await request(`/api/user-identities/college/${userId}`);
+    const c = raw?.college ?? raw?.data?.college ?? null;
+    if (!c) return null;
+    if (typeof c === 'string') return { id: '', name: c };
+    const name = c.name ?? c.collegeName ?? '';
+    return name ? { id: c.id ?? c.collegeId ?? '', name } : null;
   },
 
   async getConnectionsCount(userId) {
@@ -144,13 +163,13 @@ export const userProfileService = {
     const raw = await request(PROFILE_DETAILS_ENDPOINT(userId));
     return normaliseDetails(raw);
   },
-    /** GET /api/posts/profile/:userId  → all public posts of that user */
+  /** GET /api/posts/profile/:userId  → all public posts of that user */
   async getUserPosts(userId) {
     const raw = await request(`/api/posts/profile/${userId}`);
     const rows = Array.isArray(raw) ? raw : raw?.data ?? raw?.posts ?? [];
     return Array.isArray(rows) ? rows : [];
   },
-    /** GET /api/connections/user/:userId → people connected with that user */
+  /** GET /api/connections/user/:userId → people connected with that user */
   async getUserConnections(userId) {
     const raw = await request(`/api/connections/user/${userId}`);
     const rows = Array.isArray(raw) ? raw : raw?.data ?? [];
@@ -172,7 +191,7 @@ export const userProfileService = {
       people,
     };
   },
-    /** kind = 'skills' | 'curiosities' */
+  /** kind = 'skills' | 'curiosities' */
   async getSuggestions(kind, page = 1, limit = 10) {
     const raw = await request(`${SUGGESTION_ENDPOINT[kind]}?page=${page}&limit=${limit}`);
     const rows = Array.isArray(raw) ? raw : raw?.data ?? [];

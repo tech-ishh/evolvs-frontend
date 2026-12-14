@@ -69,10 +69,6 @@ export default function SkillNetwork({ activeSkill = null }) {
           <stop offset="100%" stopColor="#7D4E33" />
         </linearGradient>
 
-        {/* Subtle highlight ring for active person */}
-        <filter id="personHighlight" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="0" stdDeviation="6" floodColor="#AA45F5" floodOpacity="0.4" />
-        </filter>
       </defs>
 
       {/* ── BACKGROUND AMBIENT GLOW (0.0s background) ── */}
@@ -151,7 +147,6 @@ export default function SkillNetwork({ activeSkill = null }) {
         variants={personVariants}
         initial="hidden"
         animate="visible"
-        filter={activeSkill === 'art' ? 'url(#personHighlight)' : undefined}
       >
         <ellipse
           cx="190"
