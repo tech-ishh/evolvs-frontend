@@ -1314,7 +1314,7 @@ export function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppr
   const isTextKind =
     !isDocument && ['text', 'article', 'question', 'achievement'].includes(post.kind);
 
-    // Must come AFTER isOwnPost, isDocument, seriesInfo and isTextKind
+  // Must come AFTER isOwnPost, isDocument, seriesInfo and isTextKind
   const canAddToSeries =
     isOwnPost &&
     !seriesInfo &&
@@ -1322,7 +1322,7 @@ export function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppr
     !isTextKind &&
     (post.media?.type === 'image' || post.media?.type === 'video') &&
     /^\d+$/.test(String(post.id));
-    
+
   const doubleTapLike = () => {
     if (!post.appreciated) onAppreciate?.(post.id);   // only ADD, never remove
   };
@@ -2305,6 +2305,27 @@ body {
 .hp-growth-stat.appreciate { color: #ef476f; }
 .hp-growth-stat.helpful    { color: #5b5cf0; }
 .hp-growth-stat.learned    { color: #16a05d; }
+/* Series picker: popup hamesha visible area ni andar */
+.hp-composer-types { position: relative; }
+.hp-series-anchor { position: static; }
+
+.hp-series-anchor > * { position: static !important; }
+
+.hp-series-anchor > * > div:not(:first-child),
+.hp-series-anchor [role="dialog"],
+.hp-series-anchor [class*="popup"],
+.hp-series-anchor [class*="panel"],
+.hp-series-anchor [class*="menu"],
+.hp-series-anchor [class*="dropdown"] {
+  position: absolute !important;
+  left: 0 !important;
+  right: auto !important;
+  top: 100% !important;
+  margin-top: 8px;
+  width: min(360px, 100%) !important;
+  z-index: 50;
+}
+
 
 `}</style>
       {/* Right-sidebar backdrop (mobile only) */}
@@ -3342,7 +3363,9 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           </button>
         ))}
         {['photos', 'short_video'].includes(selectedType) && (
-          <SeriesPicker value={selectedSeries} onChange={setSelectedSeries} />
+          <div className="hp-series-anchor">
+            <SeriesPicker value={selectedSeries} onChange={setSelectedSeries} />
+          </div>
         )}
       </div>
 
@@ -3761,14 +3784,14 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
   }, []);
 
   const handleSeriesAdded = useCallback((postId, series) => {
-  setPosts((prev) =>
-    prev.map((p) =>
-      String(p.id) !== String(postId)
-        ? p
-        : { ...p, seriesId: series.seriesId, series }
-    )
-  );
-}, []);
+    setPosts((prev) =>
+      prev.map((p) =>
+        String(p.id) !== String(postId)
+          ? p
+          : { ...p, seriesId: series.seriesId, series }
+      )
+    );
+  }, []);
 
   const handleSave = useCallback((id) => {
     setPosts(prev => prev.map(p =>
