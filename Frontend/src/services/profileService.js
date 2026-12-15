@@ -110,7 +110,24 @@ const request = async (path, options = {}) => {
 
   return payload;
 };
+const SKILL_CACHE_KEY = 'evolv-skill-map-v1';
+const SKILL_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 kalak
 
+const readSkillCache = () => {
+  try {
+    const raw = localStorage.getItem(SKILL_CACHE_KEY);
+    if (!raw) return null;
+    const { t, idToName } = JSON.parse(raw);
+    if (Date.now() - t > SKILL_CACHE_TTL) return null;
+    return idToName;
+  } catch { return null; }
+};
+
+const writeSkillCache = (idToName) => {
+  try {
+    localStorage.setItem(SKILL_CACHE_KEY, JSON.stringify({ t: Date.now(), idToName }));
+  } catch { /* ignore */ }
+};
 // ─── In-memory skill name → backend ID cache ──────────────────────────────────
 let _skillNameToIdCache = null;
 let _skillIdToNameCache = null;
@@ -121,6 +138,22 @@ let _skillMapPromise = null;
 const _knownNameToId = {};
 const _knownIdToName = {};
 const SKILL_CATEGORY_COUNT = 20;
+
+const ingestSkills = (data) => {
+  const skills = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.data)
+      ? data.data
+      : Array.isArray(data?.skills)
+        ? data.skills
+        : [];
+  for (const skill of skills) {
+    if (skill?.name && skill?.id != null) {
+      _knownNameToId[skill.name.toLowerCase().trim()] = Number(skill.id);
+      _knownIdToName[Number(skill.id)] = skill.name;
+    }
+  }
+};
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v) => UUID_RE.test(String(v ?? ''));
@@ -584,9 +617,9 @@ export const profileService = {
     });
   },
 
-  /** Another user's college (needs the backend route) */
+  /** Another user's college: GET /api/college/:userId */
   async getUserCollege(userId) {
-    return normaliseCollege(await request(`/api/user-identities/college/${userId}`));
+    return normaliseCollege(await request(`/api/college/${userId}`));
   },
 
   /** POST /api/user-identities/select-school  body: { schoolSlug } */
@@ -602,9 +635,9 @@ export const profileService = {
     return normaliseSchool(await request('/api/user-identities/school'));
   },
 
-  /** Another user's school (needs backend route GET /api/user-identities/school/:userId) */
+  /** Another user's school: GET /api/school/:userId */
   async getUserSchool(userId) {
-    return normaliseSchool(await request(`/api/user-identities/school/${userId}`));
+    return normaliseSchool(await request(`/api/school/${userId}`));
   },
 
   // ═══════════════════════════════════════════════
@@ -966,43 +999,48 @@ export const profileService = {
     if (_skillNameToIdCache) return _skillNameToIdCache;
     if (_skillMapPromise) return _skillMapPromise; // de-dupe parallel callers
 
-    _skillMapPromise = (async () => {
-      const ingest = (data) => {
-        const skills = Array.isArray(data)
-          ? data
-          : Array.isArray(data?.data)
-            ? data.data
-            : Array.isArray(data?.skills)
-              ? data.skills
-              : [];
-        for (const skill of skills) {
-          if (skill?.name && skill?.id != null) {
-            _knownNameToId[skill.name.toLowerCase().trim()] = Number(skill.id);
-            _knownIdToName[Number(skill.id)] = skill.name;
-          }
-        }
-      };
+    const cachedIdToName = readSkillCache();
+    if (cachedIdToName) {
+      Object.entries(cachedIdToName).forEach(([id, name]) => {
+        _knownIdToName[Number(id)] = name;
+        _knownNameToId[String(name).toLowerCase().trim()] = Number(id);
+      });
+      _skillNameToIdCache = { ..._knownNameToId };
+      _skillIdToNameCache = { ..._knownIdToName };
+      return _skillNameToIdCache;
+    }
 
+    _skillMapPromise = (async () => {
+      // 1) FAST PATH: one request for all skills
+      try {
+        const all = await request('/api/skills/all');
+        ingestSkills(all);
+        if (Object.keys(_knownNameToId).length > 0) {
+          _skillNameToIdCache = { ..._knownNameToId };
+          _skillIdToNameCache = { ..._knownIdToName };
+          writeSkillCache(_skillIdToNameCache);
+          return { ..._knownNameToId };
+        }
+      } catch {
+        /* endpoint missing or failed: use the category loop below */
+      }
+
+      // 2) FALLBACK: 20 category calls (your old code)
       let toTry = Array.from({ length: SKILL_CATEGORY_COUNT }, (_, i) => i + 1);
 
-      // Up to 3 rounds: only failed categories are retried
       for (let attempt = 0; attempt < 3 && toTry.length > 0; attempt++) {
-        if (attempt > 0) {
-          await new Promise((r) => setTimeout(r, 600 * attempt));
-        }
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 600 * attempt));
         const failed = [];
 
-        // Small batches of 5 (not 20 at once) so the server isn't flooded
         for (let i = 0; i < toTry.length; i += 5) {
           const chunk = toTry.slice(i, i + 5);
           const results = await Promise.allSettled(
             chunk.map((id) => profileService.getCategorySkills(id))
           );
           results.forEach((result, idx) => {
-            if (result.status === "fulfilled") {
-              ingest(result.value);
+            if (result.status === 'fulfilled') {
+              ingestSkills(result.value);
             } else if (result.reason?.status !== 404) {
-              // 404 = category doesn't exist (fine). Anything else = retry.
               failed.push(chunk[idx]);
             }
           });
@@ -1011,13 +1049,11 @@ export const profileService = {
       }
 
       if (toTry.length === 0) {
-        // Complete map: safe to cache
         _skillNameToIdCache = { ..._knownNameToId };
         _skillIdToNameCache = { ..._knownIdToName };
+        writeSkillCache(_skillIdToNameCache);
       } else {
-        console.warn(
-          `[profileService] categories still failing after retries: ${toTry.join(", ")}`
-        );
+        console.warn(`[profileService] categories still failing: ${toTry.join(', ')}`);
       }
       return { ..._knownNameToId };
     })().finally(() => {

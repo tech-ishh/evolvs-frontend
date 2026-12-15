@@ -1,50 +1,55 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense, lazy } from 'react';
 import { enableDevtoolsGuard } from './utils/devtoolsGuard';
 import Hero from './components/Hero';
 import Onboarding from './components/onboarding/Onboarding';
 import LoginPage from './components/auth/LoginPage';
-import ExploreGems from './components/explore/ExploreGems';
-import HomePage from './components/home/HomePage';
-import MessagesPage from './components/messages/MessagesPage';
-import DiscoverPage from './components/discover/DiscoverPage';
-import ProfilePage from './components/profile/ProfilePage';
-import ReelsPage from './components/reels/ReelPage.jsx';
-import NotificationsPage from './components/NotificationsPage/NotificationsPage.jsx';
-import LegalPage from './components/legal/LegalPage.jsx';
-import MyPostsViewerPage from './components/profile/MyPostsViewerPage.jsx';
-import MyPostFullScreenPage from './components/profile/MyPostFullScreenPage.jsx';
-import SearchPage from './components/search/SearchPage.jsx';
-import UserProfilePage from './components/userProfile/UserProfilePage.jsx';
-import DocumentViewerPage from './components/document/DocumentViewerPage.jsx';
-import LearningPage from "./components/learning/LearningPage.jsx";
-import AboutPage from './components/about/AboutPage.jsx';
 import {
   guardProtectedRoute, startSessionWatcher,
   isTokenExpired, getStoredToken, msUntilExpiry, forceLogout,
 } from './services/sessionService.js';
-import SeriesPage from './components/home/SeriesPage.jsx';
-
-import './theme-dark.css';
-// ── Admin Panel ────────────────────────────────────────────────────────────────
-import AdminLogin from './components/admin/AdminLogin.jsx';
-import AdminProtectedRoute from './components/admin/AdminProtectedRoute.jsx';
-import Dashboard from './components/admin/Dashboard.jsx';
-import UsersManagement from './components/admin/UsersManagement.jsx';
-import PostsManagement from './components/admin/PostsManagement.jsx';
-import ReportsManagement from './components/admin/ReportsManagement.jsx';
-import CommentsManagement from './components/admin/CommentsManagement.jsx';
-import ConnectionsManagement from './components/admin/ConnectionsManagement.jsx';
-import Analytics from './components/admin/Analytics.jsx';
-import Notifications from './components/admin/Notifications.jsx';
-import AdminSettings from './components/admin/AdminSettings.jsx';
-import ConnectionsPage from './components/connection/ConnectionsPage.jsx';
-import PublicProfilePage from './components/profile/PublicProfilePage.jsx';
 import { adminService } from './services/adminService.js';
-import Report from "./pages/Report.jsx";
 import { Redirect } from './utils/navigate.js';
-import Performance from './components/admin/Performance.jsx';
-import SharedPostPage from './components/shared/SharedPostPage.jsx';
+import './theme-dark.css';
 
+// ── Lazy pages (downloaded only when opened) ──
+const ExploreGems = lazy(() => import('./components/explore/ExploreGems'));
+const HomePage = lazy(() => import('./components/home/HomePage'));
+const MessagesPage = lazy(() => import('./components/messages/MessagesPage'));
+const DiscoverPage = lazy(() => import('./components/discover/DiscoverPage'));
+const ProfilePage = lazy(() => import('./components/profile/ProfilePage'));
+const ReelsPage = lazy(() => import('./components/reels/ReelPage.jsx'));
+const NotificationsPage = lazy(() => import('./components/NotificationsPage/NotificationsPage.jsx'));
+const LegalPage = lazy(() => import('./components/legal/LegalPage.jsx'));
+const MyPostsViewerPage = lazy(() => import('./components/profile/MyPostsViewerPage.jsx'));
+const MyPostFullScreenPage = lazy(() => import('./components/profile/MyPostFullScreenPage.jsx'));
+const SearchPage = lazy(() => import('./components/search/SearchPage.jsx'));
+const UserProfilePage = lazy(() => import('./components/userProfile/UserProfilePage.jsx'));
+const DocumentViewerPage = lazy(() => import('./components/document/DocumentViewerPage.jsx'));
+const LearningPage = lazy(() => import('./components/learning/LearningPage.jsx'));
+const AboutPage = lazy(() => import('./components/about/AboutPage.jsx'));
+const SeriesPage = lazy(() => import('./components/home/SeriesPage.jsx'));
+const ConnectionsPage = lazy(() => import('./components/connection/ConnectionsPage.jsx'));
+const PublicProfilePage = lazy(() => import('./components/profile/PublicProfilePage.jsx'));
+const Report = lazy(() => import('./pages/Report.jsx'));
+const SharedPostPage = lazy(() => import('./components/shared/SharedPostPage.jsx'));
+
+// ── Lazy admin pages ──
+const AdminLogin = lazy(() => import('./components/admin/AdminLogin.jsx'));
+const AdminProtectedRoute = lazy(() => import('./components/admin/AdminProtectedRoute.jsx'));
+const Dashboard = lazy(() => import('./components/admin/Dashboard.jsx'));
+const UsersManagement = lazy(() => import('./components/admin/UsersManagement.jsx'));
+const PostsManagement = lazy(() => import('./components/admin/PostsManagement.jsx'));
+const ReportsManagement = lazy(() => import('./components/admin/ReportsManagement.jsx'));
+const CommentsManagement = lazy(() => import('./components/admin/CommentsManagement.jsx'));
+const ConnectionsManagement = lazy(() => import('./components/admin/ConnectionsManagement.jsx'));
+const Analytics = lazy(() => import('./components/admin/Analytics.jsx'));
+const Notifications = lazy(() => import('./components/admin/Notifications.jsx'));
+const AdminSettings = lazy(() => import('./components/admin/AdminSettings.jsx'));
+const Performance = lazy(() => import('./components/admin/Performance.jsx'));
+
+function PageLoader() {
+  return <div style={{ minHeight: '100vh' }} aria-busy="true" />;
+}
 function renderAdminRoute(route) {
   if (route === '/admin/login') {
     if (adminService.isLoggedIn()) return <Redirect to="/admin/dashboard" />;
@@ -76,7 +81,7 @@ function isPublicProfileRoute(route) {
 function isPublicRoute(route) {
   return PUBLIC_ROUTES.includes(route) || isPublicProfileRoute(route);
 }
-export default function App() {
+function AppRoutes() {
   const [route, setRoute] = useState(getRoute);
   const [allowed, setAllowed] = useState(false);
   // Devtools guard: only on login and home. Other pages stay inspectable.
@@ -249,4 +254,12 @@ export default function App() {
   if (route === '/privacy') return <LegalPage type="privacy" />;
   if (shareMatch) return <SharedPostPage token={decodeURIComponent(shareMatch[1])} />;
   return <Hero />;
+}
+
+export default function App() {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <AppRoutes />
+    </Suspense>
+  );
 }

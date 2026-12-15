@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Play, Grid3x3, Film, FileText, GraduationCap,School } from 'lucide-react';
+import { ArrowLeft, Play, Grid3x3, Film, FileText, GraduationCap, School } from 'lucide-react';
 import { authService } from '../../services/authService.js';
 import { profileService } from '../../services/profileService.js';
 import { homePostService } from '../../services/homePostService.js';
@@ -76,13 +76,14 @@ export default function UserProfilePage() {
 
     (async () => {
       try {
-        const [profRes, rawPosts, map, connCount, details, college,school] = await Promise.all([
+        const [profRes, rawPosts, map, connCount, details, college, school] = await Promise.all([
           userProfileService.getUserProfile(userId).catch(() => null),
           userProfileService.getUserPosts(userId).catch(() => []),
           connectionService.getConnectionMap(me).catch(() => new Map()),
           userProfileService.getConnectionsCount(userId).catch(() => null),
           userProfileService.getProfileDetails(userId).catch(() => null),
-          userProfileService.getUserCollege(userId).catch(() => null),
+          profileService.getUserCollege(userId).catch(() => null),
+          profileService.getUserSchool(userId).catch(() => null),
         ]);
         if (cancelled) return;
 
@@ -125,6 +126,7 @@ export default function UserProfilePage() {
         const prof = {
           ...base,
           college,
+          school,
           field: details?.primaryRole ?? base.field,
           connectionsCount: connCount ?? base.connectionsCount ?? null,
           roles: details?.roles ?? [],
@@ -267,6 +269,12 @@ export default function UserProfilePage() {
                 <p className="up-field" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <GraduationCap size={14} aria-hidden="true" />
                   {profile.college.name}
+                </p>
+              )}
+              {profile.school?.name && (
+                <p className="up-field" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <School size={14} aria-hidden="true" />
+                  {profile.school.name}
                 </p>
               )}
               {profile.bio && <p className="up-bio">{profile.bio}</p>}

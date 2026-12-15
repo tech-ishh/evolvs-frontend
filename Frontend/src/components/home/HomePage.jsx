@@ -1,9 +1,10 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
-import ShareSheet from '../shared/ShareSheet.jsx';
+import React, { useState, useCallback, useRef, useEffect, Suspense, lazy } from 'react';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
-import CommentPanel from '../shared/CommentPanel.jsx';
-import SeriesPicker from '../shared/SeriesPicker.jsx';
 import { seriesService } from '../../services/seriesService.js';
+
+const ShareSheet = lazy(() => import('../shared/ShareSheet.jsx'));
+const CommentPanel = lazy(() => import('../shared/CommentPanel.jsx'));
+const SeriesPicker = lazy(() => import('../shared/SeriesPicker.jsx'));
 import {
   Home,
   Compass,
@@ -51,7 +52,6 @@ import { fetchHomeTabs, mapTabsToLabels } from '../../services/homeTabService.js
 import { profileService } from '../../services/profileService.js';
 import { getProfile } from '../../services/getProfile.js';
 import socketService from '../../services/socketService.js';
-import { CREATORS, INTEREST_TABS } from '../../data/homeData.js';
 import { useUnreadCounts } from '../../components/hooks/useNotificationCount.jsx';
 import { userSearchService } from '../../services/userSearchService.js';
 import { useInView, useLearningTracker } from '../../components/hooks/useLearningTracker.js';
@@ -68,6 +68,16 @@ import {
 } from '../../services/reactionTotals.js';
 
 import './HomePage.css';
+
+const optimizeMedia = (url, w = 720) =>
+  typeof url === 'string' && url.includes('/upload/')
+    ? url.replace('/upload/', `/upload/f_auto,q_auto,w_${w}/`)
+    : url;
+
+const videoPoster = (url) =>
+  typeof url === 'string' && url.includes('/upload/')
+    ? url.replace('/upload/', '/upload/so_0,f_jpg,q_auto,w_720/').replace(/\.\w+$/, '.jpg')
+    : undefined;
 
 function openUserProfile(userId) {
   if (userId == null) return;
@@ -111,157 +121,49 @@ const COMMUNITY_NAV = [
   { id: 'messages', label: 'Messages', icon: MessageCircle, href: '/messages' },
 ];
 
-const DEV_LEARNING_GOALS = [];
+
+
 export function HomeSidebar({ user, activeNav = 'home', isSidebarOpen, setIsSidebarOpen }) {
-  // ── Real user skills from GET /api/skills/user-skills ─────────────────
-  const [sidebarSkills, setSidebarSkills] = useState([]);
-  const [sidebarGoals, setSidebarGoals] = useState([]);
-  const [skillsLoading, setSkillsLoading] = useState(true);
 
   // ── Real profile avatar from GET /api/profile ──────────────────────────
   const [profileAvatarUrl, setProfileAvatarUrl] = useState(null);
   const [profileUsername, setProfileUsername] = useState(null);
   const [profileDisplayName, setProfileDisplayName] = useState(null);
-  const requestCount = useConnectionRequestCount();
+
+  const [sidebarGoals, setSidebarGoals] = useState([]);
 
   useEffect(() => {
     let cancelled = false;
-
-    const getRecords = (response) => {
-      const value = response?.data ?? response;
-
-      if (Array.isArray(value)) return value;
-      if (Array.isArray(value?.data)) return value.data;
-      if (Array.isArray(value?.skills)) return value.skills;
-      if (Array.isArray(value?.items)) return value.items;
-      if (Array.isArray(value?.userSkills)) return value.userSkills;
-
-      return [];
-    };
-
-    const loadSelectedSkills = async () => {
-      setSkillsLoading(true);
-
+    (async () => {
       try {
-        // Fetch saved user skills and available skill names together.
-        const [userSkillsResult, categoryResults, curiosityResult] =
-          await Promise.all([
-            profileService.getUserSkills(),
-            Promise.allSettled(
-              Array.from({ length: 20 }, (_, index) =>
-                profileService.getCategorySkills(index + 1)
-              )
-            ),
-            profileService.getUserCuriosity(),
-          ]);
-
+        const [skillsRes, idToName] = await Promise.all([
+          profileService.getUserSkills(),
+          profileService.fetchSkillIdToNameMap(),
+        ]);
         if (cancelled) return;
 
-        // Map backend skill IDs to their actual names.
-        const skillNameById = new Map();
+        const value = skillsRes?.data ?? skillsRes;
+        const rows = Array.isArray(value) ? value
+          : Array.isArray(value?.data) ? value.data
+            : Array.isArray(value?.items) ? value.items : [];
 
-        categoryResults.forEach((result) => {
-          if (result.status !== "fulfilled") return;
+        const goals = rows
+          .filter((r) => r.relationshipType === 'LEARNING' || r.relationshipType === 'WANT_TO_IMPROVE')
+          .map((r) => idToName[Number(r.skillId)])
+          .filter(Boolean);
 
-          const categoryData = result.value?.data ?? result.value;
-
-          const skills = getRecords(categoryData);
-
-          skills.forEach((skill) => {
-            if (skill?.id != null && skill?.name) {
-              skillNameById.set(Number(skill.id), skill.name);
-            }
-          });
-        });
-
-        // Extract IDs from the user-skills API response.
-        const getSkillIds = (record) => {
-          if (record?.skillId != null) {
-            return [record.skillId];
-          }
-
-          const values = record?.skills ?? record?.skill;
-
-          if (Array.isArray(values)) {
-            return values.map((item) =>
-              typeof item === "object"
-                ? item.id ?? item.skillId
-                : item
-            ).filter((id) => id != null);
-          }
-
-          if (values != null) {
-            return [
-              typeof values === "object"
-                ? values.id ?? values.skillId
-                : values,
-            ].filter((id) => id != null);
-          }
-
-          return [];
-        };
-
-        const getNames = (record) =>
-          getSkillIds(record)
-            .map((id) => skillNameById.get(Number(id)))
-            .filter(Boolean);
-
-        const records = getRecords(userSkillsResult);
-        const allSelectedSkills = [];
-        const learningGoals = [];
-
-        records.forEach((record) => {
-          const names = getNames(record);
-
-          // Show every selected skill in MY SKILLS.
-          allSelectedSkills.push(...names);
-
-          // Keep learning-related skills in MY LEARNING GOALS too.
-          if (
-            record.relationshipType === "LEARNING" ||
-            record.relationshipType === "WANT_TO_IMPROVE"
-          ) {
-            learningGoals.push(...names);
-          }
-        });
-
-        // Also include the user's curiosity selections.
-        getRecords(curiosityResult).forEach((record) => {
-          allSelectedSkills.push(...getNames(record));
-        });
-
-        const unique = (items) => [
-          ...new Map(
-            items
-              .filter(
-                (name) => typeof name === "string" && name.trim()
-              )
-              .map((name) => [name.trim().toLowerCase(), name.trim()])
-          ).values(),
-        ];
-
-        setSidebarSkills(unique(allSelectedSkills));
-        setSidebarGoals(unique(learningGoals));
+        setSidebarGoals([...new Set(goals)]);
       } catch (error) {
-        console.error("[HomeSidebar] Failed to load skills:", error);
-
-        if (!cancelled) {
-          setSidebarSkills([]);
-          setSidebarGoals([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setSkillsLoading(false);
-        }
+        console.error('[HomeSidebar] Failed to load goals:', error);
+        if (!cancelled) setSidebarGoals([]);
       }
-    };
-
-    loadSelectedSkills();
-
-    return () => {
-      cancelled = true;
-    };
+    })();
+    return () => { cancelled = true; };
   }, []);
+
+  const displayGoals = sidebarGoals;
+
+
   useEffect(() => {
     let cancelled = false;
     getProfile.getProfile()
@@ -275,13 +177,10 @@ export function HomeSidebar({ user, activeNav = 'home', isSidebarOpen, setIsSide
     return () => { cancelled = true; };
   }, []);
 
-  // Display real data when loaded, fall back to dev placeholders while loading
-  const displaySkills = Array.isArray(sidebarSkills)
-    ? sidebarSkills
-    : [];
-  const displayGoals = Array.isArray(sidebarGoals)
-    ? sidebarGoals
-    : [];  // Scroll-lock: prevent background scroll when drawer is open on mobile
+
+  // const displayGoals = Array.isArray(sidebarGoals)
+  //   ? sidebarGoals
+  //   : [];  // Scroll-lock: prevent background scroll when drawer is open on mobile
   useEffect(() => {
     if (isSidebarOpen) {
       document.body.style.overflow = 'hidden';
@@ -1072,7 +971,21 @@ function FeedVideo({ post, onDoubleLike }) {
   const videoRef = useRef(null);
   const [landscape, setLandscape] = useState(false);
   const [ratio, setRatio] = useState(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
 
+  // 1) start loading when within 400px of the screen
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return undefined;
+    const io = new IntersectionObserver(
+      ([e]) => { if (e.isIntersecting) { setShouldLoad(true); io.disconnect(); } },
+      { rootMargin: '400px 0px' }
+    );
+    io.observe(box);
+    return () => io.disconnect();
+  }, []);
+
+  // 2) play/pause by visibility
   useEffect(() => {
     const box = boxRef.current;
     const video = videoRef.current;
@@ -1083,7 +996,7 @@ function FeedVideo({ post, onDoubleLike }) {
     );
     io.observe(box);
     return () => io.disconnect();
-  }, []);
+  }, [shouldLoad]);
 
   return (
     <DoubleTapArea
@@ -1098,12 +1011,9 @@ function FeedVideo({ post, onDoubleLike }) {
     >
       <video
         ref={videoRef}
-        src={post.media.src}
-        poster={post.media.poster}
-        muted
-        loop
-        playsInline
-        preload="metadata"
+        src={shouldLoad ? optimizeMedia(post.media.src) : undefined}
+        poster={post.media.poster || videoPoster(post.media.src)}
+        muted loop playsInline preload="none"
         onLoadedMetadata={(e) => {
           const v = e.currentTarget;
           setLandscape(v.videoWidth > v.videoHeight);
@@ -1114,6 +1024,7 @@ function FeedVideo({ post, onDoubleLike }) {
     </DoubleTapArea>
   );
 }
+
 // ─── Text-based post bodies ────────────────────────────────────────────────
 function TextPostBody({ post }) {
   return <p className="hp-text-post">{post.content || post.caption}</p>;
@@ -1241,7 +1152,7 @@ function DocumentCard({ post, onOpen }) {
 // FEED POST
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-export function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate, onHelpful, onLearned, onDiscuss, hideSeriesButton, onSeriesAdded }) {
+function FeedPostBase({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate, onHelpful, onLearned, onDiscuss, hideSeriesButton, onSeriesAdded }) {
   const [showMenu, setShowMenu] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [showSeriesPicker, setShowSeriesPicker] = useState(false);
@@ -1441,7 +1352,7 @@ export function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppr
         <DoubleTapArea
           className="hp-post-image-wrapper hp-image-clickable"
           style={{
-            '--bg': `url(${post.media.src})`,
+            '--bg': `url(${optimizeMedia(post.media.src, 200)})`,
             aspectRatio: imgRatio ? clampRatio(imgRatio) : '4 / 5',
             position: 'relative',
           }}
@@ -1453,10 +1364,11 @@ export function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppr
           aria-label="View full image"
         >
           <img
-            src={post.media.src}
+            src={optimizeMedia(post.media.src)}
             alt="Post content"
             className="hp-post-media-img"
             loading="lazy"
+            decoding="async"
             onLoad={(e) => setImgRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
           />
           <span className="hp-image-badge">Tap to view full image</span>
@@ -1656,21 +1568,22 @@ export function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppr
         </div>
       </div>
       {showShare && (
-        <ShareSheet
-          postId={post.id}
-          caption={post.caption || post.title || post.content}
-          onClose={() => setShowShare(false)}
-        />
+        <Suspense fallback={null}>
+          <ShareSheet postId={post.id} caption={post.caption || post.title || post.content} onClose={() => setShowShare(false)} />
+        </Suspense>
       )}
+
       {showSeriesPicker && (
         <div className="hp-series-pick-wrap">
           <p className="hp-series-pick-title">Add this post to a series</p>
-          <SeriesPicker
-            defaultOpen
-            hideTrigger
-            onPick={handlePickSeries}
-            onClose={() => setShowSeriesPicker(false)}
-          />
+          <Suspense fallback={null}>
+            <SeriesPicker
+              defaultOpen
+              hideTrigger
+              onPick={handlePickSeries}
+              onClose={() => setShowSeriesPicker(false)}
+            />
+          </Suspense>
           {addingToSeries && <p className="hp-series-pick-note">Adding...</p>}
           {seriesMsg && <p className="hp-series-pick-note error" role="alert">{seriesMsg}</p>}
         </div>
@@ -1678,6 +1591,7 @@ export function FeedPost({ post, isMostLearned, onLike, onSave, onFollow, onAppr
     </article>
   );
 }
+export const FeedPost = React.memo(FeedPostBase);
 
 // ── Growth / learning data (replace with user profile API when backend is ready) ──
 const GROWTH_PROGRESS = [
@@ -1707,21 +1621,8 @@ function timeAgo(dateStr) {
   return `${Math.floor(days / 30)}mo ago`;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// RIGHT SIDEBAR
-// ─────────────────────────────────────────────────────────────────────────────
 export function RightSidebar({ user, isOpen, onClose }) {
-  const [search, setSearch] = useState('');
-  const [followed, setFollowed] = useState(new Set());
   const [growthTab, setGrowthTab] = useState('Learning');
-  const [growthItems, setGrowthItems] = useState([]);
-  const [growthLoading, setGrowthLoading] = useState(true);
-  // ── People search ───────────────────────────────────────────
-  const [searchResults, setSearchResults] = useState([]);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [searchError, setSearchError] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const searchBoxRef = useRef(null);
   const [learningStats, setLearningStats] = useState([]);
   const [learningLoading, setLearningLoading] = useState(true);
   const [learningError, setLearningError] = useState('');
@@ -1731,7 +1632,6 @@ export function RightSidebar({ user, isOpen, onClose }) {
 
   useEffect(() => {
     let cancelled = false;
-
     (async () => {
       setRecentLoading(true);
       setRecentError('');
@@ -1748,173 +1648,11 @@ export function RightSidebar({ user, isOpen, onClose }) {
         if (!cancelled) setRecentLoading(false);
       }
     })();
-
     return () => { cancelled = true; };
   }, []);
 
-  // Debounced API call
-  useEffect(() => {
-    const q = search.trim();
-
-    if (q.length < 2) {
-      setSearchResults([]);
-      setSearchLoading(false);
-      setSearchError('');
-      return undefined;
-    }
-
-    let cancelled = false;
-    setSearchLoading(true);
-
-    const timer = setTimeout(async () => {
-      try {
-        const people = await userSearchService.searchUsers(q);
-        if (cancelled) return;
-        setSearchResults(people);
-        setSearchError('');
-      } catch (err) {
-        if (cancelled) return;
-        console.error('[RightSidebar] Search failed:', err);
-        setSearchResults([]);
-        setSearchError('Could not search right now. Please try again.');
-      } finally {
-        if (!cancelled) setSearchLoading(false);
-      }
-    }, 350);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [search]);
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const onDocClick = (e) => {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
-        setSearchOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, []);
-
-
-
-  const filteredPeople = CREATORS.slice(0, 3);
-
-  const toggleLearn = useCallback((id) => {
-    setFollowed(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }, []);
-
-  // Extra metadata for People to Learn From (dev-only until backend provides it)
-  const PEOPLE_META = [
-    { skillCount: 8, learners: 240 },
-    { skillCount: 6, learners: 189 },
-    { skillCount: 5, learners: 132 },
-  ];
-
-  // Close on Escape key (right sidebar drawer on mobile)
-  useEffect(() => {
-    const handleKey = (e) => {
-      if (e.key === 'Escape' && isOpen) onClose?.();
-    };
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
   useEffect(() => {
     let cancelled = false;
-
-    async function loadGrowthSkills() {
-      setGrowthLoading(true);
-
-      try {
-        const [userSkillsResponse, categoryResults] = await Promise.all([
-          profileService.getUserSkills(),
-          Promise.allSettled(
-            Array.from({ length: 20 }, (_, i) =>
-              profileService.getCategorySkills(i + 1)
-            )
-          ),
-        ]);
-
-        const getRecords = (response) => {
-          const value = response?.data ?? response;
-
-          if (Array.isArray(value)) return value;
-          if (Array.isArray(value?.data)) return value.data;
-          if (Array.isArray(value?.skills)) return value.skills;
-          if (Array.isArray(value?.items)) return value.items;
-
-          return [];
-        };
-
-        const namesById = new Map();
-
-        categoryResults.forEach((result) => {
-          if (result.status !== "fulfilled") return;
-
-          getRecords(result.value).forEach((skill) => {
-            if (skill?.id != null && skill?.name) {
-              namesById.set(Number(skill.id), skill.name);
-            }
-          });
-        });
-
-        const records = getRecords(userSkillsResponse);
-
-        const items = records.flatMap((record) => {
-          const raw = record.skillId != null
-            ? [record.skillId]
-            : Array.isArray(record.skills ?? record.skill)
-              ? (record.skills ?? record.skill).map((s) =>
-                typeof s === "object" ? s.id ?? s.skillId : s
-              )
-              : record.skill != null
-                ? [record.skill]
-                : [];
-
-          return raw
-            .map((id) => namesById.get(Number(id)))
-            .filter(Boolean)
-            .map((label) => ({
-              label,
-              relationshipType: record.relationshipType,
-            }));
-        });
-
-        const unique = [
-          ...new Map(
-            items.map((item) => [
-              `${item.label.toLowerCase()}-${item.relationshipType}`,
-              item,
-            ])
-          ).values(),
-        ];
-
-        if (!cancelled) setGrowthItems(unique);
-      } catch (error) {
-        console.error("[RightSidebar] Failed to load growth skills:", error);
-
-        if (!cancelled) setGrowthItems([]);
-      } finally {
-        if (!cancelled) setGrowthLoading(false);
-      }
-    }
-
-    loadGrowthSkills();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  useEffect(() => {
-    let cancelled = false;
-
     (async () => {
       setLearningLoading(true);
       setLearningError('');
@@ -1931,12 +1669,32 @@ export function RightSidebar({ user, isOpen, onClose }) {
         if (!cancelled) setLearningLoading(false);
       }
     })();
-
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.key === 'Escape' && isOpen) onClose?.();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
   return (
     <>
       <style>{`
+      .hp-skel { background:#fff; border:1px solid rgba(9,3,15,.08); border-radius:16px; padding:16px; margin-bottom:12px; }
+.hp-skel-row { display:flex; gap:12px; align-items:center; margin-bottom:14px; }
+.hp-skel-circle { width:44px; height:44px; border-radius:50%; }
+.hp-skel-lines { flex:1; display:flex; flex-direction:column; gap:8px; }
+.hp-skel-line { height:12px; border-radius:6px; }
+.hp-skel-media { height:280px; border-radius:12px; }
+.hp-skel-circle, .hp-skel-line, .hp-skel-media {
+  background: linear-gradient(90deg,#efeaf7 25%,#f7f4fb 50%,#efeaf7 75%);
+  background-size: 200% 100%;
+  animation: hp-shimmer 1.2s infinite linear;
+}
+@keyframes hp-shimmer { to { background-position: -200% 0; } }
       .hp-search-wrap { position: relative; }
 
 .hp-search-dropdown {
@@ -2399,7 +2157,7 @@ body {
         </div>
 
         {/* Search */}
-        <div className="hp-search-wrap" ref={searchBoxRef}>
+        {/* <div className="hp-search-wrap" ref={searchBoxRef}>
 
           {searchOpen && search.trim().length >= 2 && (
             <div className="hp-search-dropdown" role="listbox" aria-label="Search results">
@@ -2432,7 +2190,7 @@ body {
               ))}
             </div>
           )}
-        </div>
+        </div> */}
 
         {/* Your Growth */}
         {/* Your Growth */}
@@ -2519,39 +2277,10 @@ body {
 
           {/* ───────── SKILLS TAB (existing user-skills data) ───────── */}
           {growthTab === 'Skills' && (
-            <>
-              {growthLoading ? (
-                <p className="hp-growth-note">Loading your skills...</p>
-              ) : (
-                (() => {
-                  const canDo = growthItems.filter((i) => i.relationshipType === 'CAN_DO');
-                  if (canDo.length === 0) {
-                    return <p className="hp-growth-note">No skills selected in this section yet.</p>;
-                  }
-                  // return canDo.map((item) => (
-                  //   <div key={`${item.label}-${item.relationshipType}`} className="hp-progress-item">
-                  //     <div className="hp-progress-label">
-                  //       <span>{item.label}</span>
-                  //       <span className="hp-progress-pct">Selected</span>
-                  //     </div>
-                  //     <div className="hp-progress-track">
-                  //       <div
-                  //         className="hp-progress-fill"
-                  //         style={{ width: '100%' }}
-                  //         role="img"
-                  //         aria-label={`${item.label}, selected skill`}
-                  //       />
-                  //     </div>
-                  //   </div>
-                  // ));
-                  return <h4>Coming soon...</h4>;
-                })()
-              )}
-            </>
+            <p className="hp-growth-note">Coming soon...</p>
           )}
         </section>
 
-        {/* Recently Learned */}
         {/* Recently Learned */}
         <section className="hp-right-card" aria-labelledby="recently-learned-heading">
           <div className="hp-right-card-header">
@@ -2630,7 +2359,7 @@ body {
 const COMPOSER_TYPES = [
   // { label: 'Text', type: 'text', icon: '📝' },
   { label: 'Short Video', type: 'short_video', icon: <Clapperboard size={25} /> },
-  { label: 'Photos', type: 'photos', icon: <Image ize={20} /> },
+  { label: 'Photos', type: 'photos', icon: <Image size={20} /> },
   // { label: 'Article', type: 'article', icon: '📰' },
   { label: 'Document', type: 'document', icon: <FileText /> },
   // { label: 'Question', type: 'question', icon: '❓' },
@@ -3491,20 +3220,22 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
             </div>
 
             <div className="hp-series-sheet-body">
-              <SeriesPicker
-                defaultOpen
-                hideTrigger
-                onPick={(series, partNumber) => {
-                  setSelectedSeries({
-                    seriesId: series.id,
-                    seriesName: series.name,
-                    partNumber,
-                  });
-                  setShowSeriesSheet(false);
-                }}
-                onClose={() => setShowSeriesSheet(false)}
-              />
-            </div>  
+              <Suspense fallback={<p>Loading...</p>}>
+                <SeriesPicker
+                  defaultOpen
+                  hideTrigger
+                  onPick={(series, partNumber) => {
+                    setSelectedSeries({
+                      seriesId: series.id,
+                      seriesName: series.name,
+                      partNumber,
+                    });
+                    setShowSeriesSheet(false);
+                  }}
+                  onClose={() => setShowSeriesSheet(false)}
+                />
+              </Suspense>
+            </div>
           </div>
         </div>
       )}
@@ -3545,7 +3276,20 @@ function isForYou(post, myId, mySkills) {
     matchesSkills(post, mySkills)
   );
 }
-
+function PostSkeleton() {
+  return (
+    <div className="hp-skel" aria-hidden="true">
+      <div className="hp-skel-row">
+        <div className="hp-skel-circle" />
+        <div className="hp-skel-lines">
+          <div className="hp-skel-line" style={{ width: '45%' }} />
+          <div className="hp-skel-line" style={{ width: '30%' }} />
+        </div>
+      </div>
+      <div className="hp-skel-media" />
+    </div>
+  );
+}
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN FEED
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3684,14 +3428,32 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
         const authUser = authService.getCurrentUser();
         const currentUserId = authUser?.id ?? authUser?.userId ?? authUser?._id ?? null;
 
-        const [feedRes, profileData, connectionMap, idToName] = await Promise.all([
-          homePostService.getPersonalizedFeed(null),
+        // 1) ONLY the feed blocks the screen
+        const feedRes = await homePostService.getPersonalizedFeed(null);
+        if (cancelled) return;
+
+        setFeedMode(feedRes.feedMode);
+        setHighlightedSkill(feedRes.highlightedSkill);
+        setSkillDistribution(feedRes.skillDistribution);
+        setPagination(feedRes.pagination);        // infinite scroll works right away
+
+        setPosts(appendUnique([], feedRes.posts.map((raw) => {
+          const base = homePostService._normalisePost(raw);
+          return {
+            ...base,
+            tags: base.tags.length ? base.tags : postSkillCache.get(base.id),
+            connectionStatus: 'none',
+            connectionId: null,
+          };
+        })));
+        setPostsLoading(false);                   // skeleton disappears NOW
+
+        // 2) Everything else loads in the background
+        const [profileData, connectionMap, idToName] = await Promise.all([
           getProfile.getProfile().catch(() => null),
           connectionService.getConnectionMap(currentUserId).catch(() => new Map()),
           profileService.fetchSkillIdToNameMap().catch(() => ({})),
-          seriesService.getMySeries().catch(() => []),
         ]);
-
         if (cancelled) return;
 
         connectionMapRef.current = connectionMap;
@@ -3705,14 +3467,13 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
           if (name) setFeedProfileName(name);
         }
 
-        const enriched = await enrichPosts(feedRes.posts);
-        if (cancelled) return;
-
-        setPosts(appendUnique([], enriched));
-        setFeedMode(feedRes.feedMode);
-        setHighlightedSkill(feedRes.highlightedSkill);
-        setSkillDistribution(feedRes.skillDistribution);
-        setPagination(feedRes.pagination);
+        // 3) Enrich. If this fails, KEEP the posts already on screen
+        try {
+          const enriched = await enrichPosts(feedRes.posts);
+          if (!cancelled) setPosts(appendUnique([], enriched));
+        } catch (e) {
+          console.warn('[HomeFeed] enrich failed, keeping raw posts:', e);
+        }
       } catch (error) {
         if (cancelled) return;
         console.error('Failed to load feed:', error);
@@ -4352,7 +4113,10 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
         )}
 
         {postsLoading ? (
-          <div className="hp-feed-empty" role="status">Loading posts...</div>
+          <>
+            <PostSkeleton />
+            <PostSkeleton />
+          </>
         ) : postsAuthError ? (
           <div className="hp-feed-empty" role="alert">
             <p>{postsAuthError}</p>
@@ -4414,14 +4178,17 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
 
       {/* Comment panel — rendered at feed level so it overlays the page */}
       {openCommentPostId && (
-        <CommentPanel
-          postId={openCommentPostId}
-          currentUser={user}
-          onClose={() => setOpenCommentPostId(null)}
-          onCountChange={handleCommentCountChange}
-          onCountSync={handleCommentCountSync}
-        />
+        <Suspense fallback={null}>
+          <CommentPanel
+            postId={openCommentPostId}
+            currentUser={user}
+            onClose={() => setOpenCommentPostId(null)}
+            onCountChange={handleCommentCountChange}
+            onCountSync={handleCommentCountSync}
+          />
+        </Suspense>
       )}
+
     </div>
   );
 }
