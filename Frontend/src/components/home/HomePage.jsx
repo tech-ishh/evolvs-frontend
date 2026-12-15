@@ -2305,25 +2305,72 @@ body {
 .hp-growth-stat.appreciate { color: #ef476f; }
 .hp-growth-stat.helpful    { color: #5b5cf0; }
 .hp-growth-stat.learned    { color: #16a05d; }
-/* Series picker: popup hamesha visible area ni andar */
-.hp-composer-types { position: relative; }
-.hp-series-anchor { position: static; }
 
-.hp-series-anchor > * { position: static !important; }
+/* ── Series bottom sheet ── */
+.hp-series-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid #e5e1eb;
+  border-radius: 999px;
+  background: #fff;
+  color: #2d1b4e;
+  font-size: 14px;
+  cursor: pointer;
+}
+.hp-series-open-btn.active {
+  border-color: #7c3aed;
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.08);
+}
 
-.hp-series-anchor > * > div:not(:first-child),
-.hp-series-anchor [role="dialog"],
-.hp-series-anchor [class*="popup"],
-.hp-series-anchor [class*="panel"],
-.hp-series-anchor [class*="menu"],
-.hp-series-anchor [class*="dropdown"] {
-  position: absolute !important;
-  left: 0 !important;
-  right: auto !important;
-  top: 100% !important;
-  margin-top: 8px;
-  width: min(360px, 100%) !important;
-  z-index: 50;
+.hp-series-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(26, 10, 46, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.hp-series-sheet {
+  width: 100%;
+  max-width: 460px;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 18px 18px 0 0;
+  padding: 16px 16px 28px;
+  box-shadow: 0 -10px 40px rgba(26, 10, 46, 0.25);
+}
+.hp-series-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.hp-series-sheet-title { margin: 0; font-size: 16px; font-weight: 700; color: #2d1b4e; }
+.hp-series-sheet-close {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #2d1b4e;
+  display: inline-flex;
+  padding: 4px;
+}
+/* Picker ni andar nu badhu normal flow ma raheshe, clip nahi thay */
+.hp-series-sheet-body > * { width: 100%; }
+.hp-series-sheet-body * {
+  position: static !important;
+  transform: none !important;
+  max-width: 100%;
+}
+
+@media (min-width: 768px) {
+  .hp-series-overlay { align-items: center; }
+  .hp-series-sheet { border-radius: 18px; }
 }
 
 
@@ -2724,7 +2771,8 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   const [selectedSkills, setSelectedSkills] = useState([]);
   const [showSkillPicker, setShowSkillPicker] = useState(false);
   const [validNames, setValidNames] = useState(null);
-  const [selectedSeries, setSelectedSeries] = useState(null); // { seriesId, seriesName, partNumber }
+  const [selectedSeries, setSelectedSeries] = useState(null);
+  const [showSeriesSheet, setShowSeriesSheet] = useState(false);
 
   const skillIdMapRef = useRef(null);
 
@@ -3363,9 +3411,29 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           </button>
         ))}
         {['photos', 'short_video'].includes(selectedType) && (
-          <div className="hp-series-anchor">
-            <SeriesPicker value={selectedSeries} onChange={setSelectedSeries} />
-          </div>
+          <button
+            type="button"
+            className={`hp-series-open-btn ${selectedSeries ? 'active' : ''}`}
+            onClick={() => setShowSeriesSheet(true)}
+          >
+            <Layers size={18} aria-hidden="true" />
+            {selectedSeries
+              ? `${selectedSeries.seriesName} · Part ${selectedSeries.partNumber}`
+              : 'All Series'}
+            {selectedSeries && (
+              <span
+                role="button"
+                aria-label="Remove series"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedSeries(null);
+                }}
+                style={{ display: 'inline-flex' }}
+              >
+                <X size={14} />
+              </span>
+            )}
+          </button>
         )}
       </div>
 
@@ -3402,6 +3470,44 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
         </div>
 
       </div>
+      {showSeriesSheet && (
+        <div
+          className="hp-series-overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSeriesSheet(false);
+          }}
+        >
+          <div className="hp-series-sheet" role="dialog" aria-modal="true" aria-label="Choose series">
+            <div className="hp-series-sheet-head">
+              <h3 className="hp-series-sheet-title">Your series</h3>
+              <button
+                type="button"
+                className="hp-series-sheet-close"
+                onClick={() => setShowSeriesSheet(false)}
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="hp-series-sheet-body">
+              <SeriesPicker
+                defaultOpen
+                hideTrigger
+                onPick={(series, partNumber) => {
+                  setSelectedSeries({
+                    seriesId: series.id,
+                    seriesName: series.name,
+                    partNumber,
+                  });
+                  setShowSeriesSheet(false);
+                }}
+                onClose={() => setShowSeriesSheet(false)}
+              />
+            </div>  
+          </div>
+        </div>
+      )}
       {/* Skill picker popup */}
       {showSkillPicker && (
         <SkillPickerModal
