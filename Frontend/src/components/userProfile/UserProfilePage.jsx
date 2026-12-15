@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Play, Grid3x3, Film, FileText, GraduationCap } from 'lucide-react';
+import { ArrowLeft, Play, Grid3x3, Film, FileText, GraduationCap,School } from 'lucide-react';
 import { authService } from '../../services/authService.js';
+import { profileService } from '../../services/profileService.js';
 import { homePostService } from '../../services/homePostService.js';
 import { connectionService } from '../../services/connectionService.js';
 import { userProfileService, formatGender } from '../../services/userProfileService.js';
@@ -75,7 +76,7 @@ export default function UserProfilePage() {
 
     (async () => {
       try {
-        const [profRes, rawPosts, map, connCount, details, college] = await Promise.all([
+        const [profRes, rawPosts, map, connCount, details, college,school] = await Promise.all([
           userProfileService.getUserProfile(userId).catch(() => null),
           userProfileService.getUserPosts(userId).catch(() => []),
           connectionService.getConnectionMap(me).catch(() => new Map()),

@@ -22,7 +22,7 @@ import { authService } from '../../services/authService';
 import { navigate } from '../../utils/navigate.js';
 import { invalidateProfile } from '../../services/profileFetch.js';
 
-const CRITICAL_SECTIONS = ['auth', 'profile', 'avatar', 'identity', 'curiosity', 'college'];
+const CRITICAL_SECTIONS = ['auth', 'profile', 'avatar', 'identity', 'curiosity', 'college', 'school'];
 
 const TOTAL_STEPS = 3;
 const DRAFT_KEY = 'evolve-onboarding-draft';
@@ -67,7 +67,7 @@ function loadDraft() {
               : null,
           school:
             saved.school && typeof saved.school.name === 'string'
-              ? { id: text(saved.school.id), name: saved.school.name }
+              ? { id: text(saved.school.id), name: saved.school.name, slug: text(saved.school.slug) }
               : null,
           curiosities: list(saved.curiosities),
           customCuriosity: text(saved.customCuriosity),
@@ -166,7 +166,12 @@ function describeSubmitError(errors = []) {
       goToStep: 1,
     };
   }
-
+  if (errors.some((item) => item.section === 'school')) {
+    return {
+      message: 'Your school could not be saved. Please select it again.',
+      goToStep: 1,
+    };
+  }
   if (
     text.includes("identitytypeids") ||
     text.includes("identity type")

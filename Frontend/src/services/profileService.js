@@ -144,6 +144,14 @@ const normaliseCollege = (res) => {
   return { id: code, name };
 };
 
+const normaliseSchool = (res) => {
+  const s = res?.school ?? res?.data?.school ?? null;
+  if (!s) return null;
+  if (typeof s === 'string') return { id: '', name: s, slug: '' };
+  if (!s.name) return null;
+  return { id: '', name: s.name, slug: s.slug ?? '' };
+};
+
 // ─── Public service object ────────────────────────────────────────────────────
 
 export const profileService = {
@@ -158,7 +166,7 @@ export const profileService = {
     const unwrap = (r) => (Array.isArray(r) ? r : r?.data ?? r?.items ?? []);
     const val = (r) => (r.status === "fulfilled" ? r.value : null);
 
-    const [bioRes, idsRes, curRes, skillsRes, typesRes, idToName, detailsRes, collegeRes] = await Promise.allSettled([
+    const [bioRes, idsRes, curRes, skillsRes, typesRes, idToName, detailsRes, collegeRes, schoolRes] = await Promise.allSettled([
       profileService.getBio(),
       profileService.getUserIdentities(),
       profileService.getUserCuriosity(),
@@ -167,6 +175,7 @@ export const profileService = {
       profileService.fetchSkillIdToNameMap(),
       profileService.getIdentityDetails(),
       profileService.getMyCollege(),
+      profileService.getMySchool(),
     ]);
     const skillName = (id) => (val(idToName) ?? {})[Number(id)] ?? "";
 
@@ -202,16 +211,20 @@ export const profileService = {
       : null;
     const savedSchool =
       savedCategory === "Schools" && Array.isArray(details.platforms) && details.platforms[0]
-        ? { id: "", name: details.platforms[0] }
+        ? { id: "", name: details.platforms[0], slug: "" }
         : null;
 
     const college = val(collegeRes) ?? savedCollege;
+    const school = val(schoolRes) ?? savedSchool;
+
     const identityCategories =
-      college && role === 'Student'
+      role === 'Student' && college
         ? ['Colleges']
-        : savedCategory
-          ? [savedCategory]
-          : [];
+        : role === 'Student' && school
+          ? ['Schools']
+          : savedCategory
+            ? [savedCategory]
+            : [];
 
     return {
       name: profile?.name ?? profile?.username ?? "",
@@ -223,10 +236,9 @@ export const profileService = {
       country,
       ageRange: profile?.ageRange ?? "",
       gender: String(p?.gender ?? "").toUpperCase(),
-      identityCategories: savedCategory ? [savedCategory] : [],
-      identityCategories,                       // was: savedCategory ? [savedCategory] : []
-      college,                                  // was: val(collegeRes) ?? savedCollege
-      school: savedSchool,
+      identityCategories,
+      college,
+      school,
       curiosities,
       customCuriosity: "",
       skills,
@@ -575,6 +587,24 @@ export const profileService = {
   /** Another user's college (needs the backend route) */
   async getUserCollege(userId) {
     return normaliseCollege(await request(`/api/user-identities/college/${userId}`));
+  },
+
+  /** POST /api/user-identities/select-school  body: { schoolSlug } */
+  selectSchool(school) {
+    return request('/api/user-identities/select-school', {
+      method: 'POST',
+      body: { schoolSlug: school.slug },
+    });
+  },
+
+  /** GET /api/user-identities/school → { school: {...} } (logged-in user) */
+  async getMySchool() {
+    return normaliseSchool(await request('/api/user-identities/school'));
+  },
+
+  /** Another user's school (needs backend route GET /api/user-identities/school/:userId) */
+  async getUserSchool(userId) {
+    return normaliseSchool(await request(`/api/user-identities/school/${userId}`));
   },
 
   // ═══════════════════════════════════════════════
@@ -1293,6 +1323,25 @@ export const profileService = {
         if (err.status !== 409) {
           console.error('[profileService] select-college failed:', err.status, err.message, err.payload);
           errors.push({ section: 'college', status: err.status ?? null, message: err.message });
+        }
+      }
+    }
+    // ── 4.6. Select school (Student → Schools only) ──
+    const wantsSchool =
+      draft.role === 'Student' &&
+      (draft.identityCategories ?? []).includes('Schools') &&
+      draft.school?.slug &&
+      draft.school.name !== 'Other';
+
+    if (profileSaved && wantsSchool) {
+      try {
+        await profileService.selectSchool(draft.school);
+        console.debug('[profileService] ✓ School selected');
+      } catch (err) {
+        // 409 = already saved (edit / retry) → not an error
+        if (err.status !== 409) {
+          console.error('[profileService] select-school failed:', err.status, err.message, err.payload);
+          errors.push({ section: 'school', status: err.status ?? null, message: err.message });
         }
       }
     }

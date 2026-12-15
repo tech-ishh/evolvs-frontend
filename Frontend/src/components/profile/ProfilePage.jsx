@@ -53,7 +53,8 @@ import {
   Moon,
   Monitor,
   TrendingUp,
-  GraduationCap
+  GraduationCap,
+  School
 } from 'lucide-react';
 
 import { getProfile } from "../../services/getProfile.js";
@@ -863,7 +864,7 @@ function useToast() {
 }
 
 // ─── Profile Hero ─────────────────────────────────────────────────────────────
-function ProfileHero({ profile, user, identities, showToast, onOpenSettings, postCounts, connectionsCount, skills, college }) {
+function ProfileHero({ profile, user, identities, showToast, onOpenSettings, postCounts, connectionsCount, skills, college, school }) {
   const displayName = profile?.fullName || user?.name || 'Your Name';
   const username =
     profile?.username || (user?.email || '').split('@')[0] || 'username';
@@ -991,7 +992,7 @@ function ProfileHero({ profile, user, identities, showToast, onOpenSettings, pos
         <h1 className="pp-hero-name">{displayName}</h1>
         <p className="pp-hero-username">@{username}</p>
 
-        {(roleName || countryName || genderLabel || college?.name) && (
+        {(roleName || countryName || genderLabel || college?.name || school?.name) && (
           <div className="pp-hero-role-row">
             {roleName && (
               <span className="pp-hero-role-badge">
@@ -1015,6 +1016,12 @@ function ProfileHero({ profile, user, identities, showToast, onOpenSettings, pos
               <span className="pp-hero-country">
                 <GraduationCap size={12} aria-hidden="true" />
                 {college.name}
+              </span>
+            )}
+            {school?.name && (
+              <span className="pp-hero-country">
+                <School size={12} aria-hidden="true" />
+                {school.name}
               </span>
             )}
           </div>
@@ -1700,6 +1707,8 @@ export default function ProfilePage() {
   const [showSkillsModal, setShowSkillsModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [college, setCollege] = useState(null);
+  const [school, setSchool] = useState(null);
+
   // Comment panel state
   const [openCommentPostId, setOpenCommentPostId] = useState(null);
   /**
@@ -1982,6 +1991,14 @@ export default function ProfilePage() {
       .getMyCollege()
       .then((c) => { if (!cancelled) setCollege(c); })
       .catch((err) => console.warn('[ProfilePage] Could not load college:', err.message));
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => {
+    let cancelled = false;  
+    profileService
+      .getMySchool()
+      .then((s) => { if (!cancelled) setSchool(s); })
+      .catch((err) => console.warn('[ProfilePage] Could not load school:', err.message));
     return () => { cancelled = true; };
   }, []);
 
@@ -2366,6 +2383,7 @@ export default function ProfilePage() {
                 connectionsCount={connectionsCount}
                 skills={skills}
                 college={college}
+                school={school}
               />
 
               <SkillsCard skills={skills} onEditSkills={handleOpenSkillsModal} />

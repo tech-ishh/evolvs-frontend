@@ -193,7 +193,13 @@ export const COLLEGE_LIST = rawColleges.map((raw, i) => {
     search: name.toLowerCase(),
   };
 });
-
+/** "AADARSH PRIMARY SCHOOL" → "aadarsh-primary-school" */
+const slugify = (s) =>
+  String(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+    
 /** Schools: plain names, de-duplicated (case-insensitive), sorted A→Z. */
 const seenSchools = new Set();
 export const SCHOOL_LIST = rawSchools
@@ -210,5 +216,6 @@ export const SCHOOL_LIST = rawSchools
     key: `s-${i}`,
     id: '',
     name,
+    slug: slugify(name),
     search: name.toLowerCase(),
   }));
