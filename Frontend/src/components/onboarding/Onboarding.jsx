@@ -22,7 +22,7 @@ import { authService } from '../../services/authService';
 import { navigate } from '../../utils/navigate.js';
 import { invalidateProfile } from '../../services/profileFetch.js';
 
-const CRITICAL_SECTIONS = ['auth', 'profile', 'avatar', 'identity', 'curiosity', 'college', 'school'];
+const CRITICAL_SECTIONS = ['auth', 'profile', 'avatar', 'identity', 'curiosity', 'college', 'school', 'identity-orgs'];
 
 const TOTAL_STEPS = 3;
 const DRAFT_KEY = 'evolve-onboarding-draft';
@@ -118,6 +118,20 @@ function getGateReason(step, draft) {
   }
 }
 
+/** Never show raw technical text to users. */
+function friendlyFallback(details) {
+  const t = String(details || '').toLowerCase();
+
+  if (t.includes('before initialization') || t.includes('is not defined') || t.includes('undefined') || t.includes('cannot read')) {
+    return 'Something went wrong on our side while saving your profile. Please try again in a moment.';
+  }
+  if (t.includes('failed to fetch') || t.includes('network')) {
+    return 'We could not reach the server. Please check your internet connection and try again.';
+  }
+  return 'We could not save your profile right now. Please try again.';
+}
+
+
 function describeSubmitError(errors = []) {
   const details = errors
     .map((item) => String(item.message || "Unknown error"))
@@ -172,32 +186,36 @@ function describeSubmitError(errors = []) {
       goToStep: 1,
     };
   }
+  if (errors.some((item) => item.section === 'identity-orgs')) {
+    return {
+      message: 'Your subcategory details could not be saved. Please select them again.',
+      goToStep: 1,
+    };
+  }
   if (
+    errors.some((item) => item.section === 'identity') ||
     text.includes("identitytypeids") ||
     text.includes("identity type")
   ) {
     return {
-      message: "Your selected role could not be saved. Please check your role.",
+      message: "We couldn't save what describes you. Please pick it again and continue.",
       goToStep: 1,
     };
   }
-
   if (errors.some((item) => item.status === 404)) {
     return {
-      message: "A required profile resource was not found. Check the failed API request.",
+      message: "We couldn't find some of your profile information. Please try again.",
     };
   }
 
   if (errors.some((item) => item.status >= 500)) {
     return {
-      message: "The server failed to save your profile. Check the backend logs.",
+      message: "Our server had a problem saving your profile. Please try again in a few minutes.",
     };
   }
 
   // Keep the actual details available while debugging.
-  return {
-    message: details || "Profile save failed. Check the browser Console and Network tabs.",
-  };
+  return { message: friendlyFallback(details) };
 }
 
 export default function Onboarding() {
@@ -318,9 +336,8 @@ export default function Onboarding() {
         console.error('[Onboarding] Profile save failed:', critical);
         const { message, goToStep } = describeSubmitError(critical);
         setSubmitError(message);
-        setSubmitDetail(
-          critical.map((e) => `[${e.section}] ${e.status ?? '?'}: ${e.message}`).join(' | ')
-        );
+        // Technical detail goes to the console only, not to the user
+        setSubmitDetail('');
         if (goToStep) {
           setShowErrors(true);
           setStep(goToStep);
@@ -350,7 +367,7 @@ export default function Onboarding() {
     } catch (err) {
       console.error('[Onboarding] Unexpected error:', err);
       setSubmitError('Something went wrong. Please try again.');
-      setSubmitDetail(err.message || '');
+      setSubmitDetail('');  
       return;
     } finally {
       isSubmitting.current = false;
@@ -460,7 +477,7 @@ export default function Onboarding() {
                 {loadingEdit ? (
                   <p className="step-sub">Loading your profile…</p>
                 ) : isComplete ? (
-                  <CompletionScreen draft={draft} onEnter={handleEnter} error={submitError} submitting={submitting} isEdit={isEdit} detail={submitDetail} />
+                  <CompletionScreen draft={draft} onEnter={handleEnter} error={submitError} submitting={submitting} isEdit={isEdit} detail="" />
                 ) : (
                   <StepComponent draft={draft} setDraft={setDraft} showErrors={showErrors} />
                 )}
@@ -482,7 +499,6 @@ export default function Onboarding() {
               {submitError && !isComplete && (
                 <span className="ob-inline-error" role="alert">
                   {submitError}
-                  {submitDetail && <small style={{ display: 'block', opacity: 0.7 }}>{submitDetail}</small>}
                 </span>
               )}
               <motion.button

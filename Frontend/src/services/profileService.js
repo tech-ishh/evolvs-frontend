@@ -217,6 +217,19 @@ export const profileService = {
     const primary = identities.find((i) => i.isPrimary) ?? identities[0];
     const types = unwrap(val(typesRes));
     const role = types.find((t) => t.id === primary?.identityTypeId)?.name ?? "";
+    // identity orgs → { category: [names] }
+    let orgDetails = {};
+    if (primary?.id != null) {
+      try {
+        const orgs = profileService.normaliseOrgRows(
+          await profileService.getIdentityOrgs(primary.id)
+        );
+        orgs.forEach((o) => {
+          (orgDetails[o.category] ??= []).push(o.name);
+        });
+      } catch { /* none saved yet */ }
+    }
+    const orgCats = Object.keys(orgDetails);
 
     // country: code -> name
     const code = profile?.countryCode ?? "";
@@ -255,9 +268,11 @@ export const profileService = {
         ? ['Colleges']
         : role === 'Student' && school
           ? ['Schools']
-          : savedCategory
-            ? [savedCategory]
-            : [];
+          : orgCats.length
+            ? [orgCats[0]]
+            : savedCategory
+              ? [savedCategory]
+              : [];
 
     return {
       name: profile?.name ?? profile?.username ?? "",
@@ -270,6 +285,7 @@ export const profileService = {
       ageRange: profile?.ageRange ?? "",
       gender: String(p?.gender ?? "").toUpperCase(),
       identityCategories,
+      identityDetails: orgDetails,
       college,
       school,
       curiosities,
@@ -638,6 +654,111 @@ export const profileService = {
   /** Another user's school: GET /api/school/:userId */
   async getUserSchool(userId) {
     return normaliseSchool(await request(`/api/school/${userId}`));
+  },
+  // ═══════════════════════════════════════════════
+  // IDENTITY ORGS (Level 2 category + Level 3 platform/org)
+  // ═══════════════════════════════════════════════
+
+  /** GET /api/user-identities/:userIdentityId/identity-orgs */
+  getIdentityOrgs(userIdentityId) {
+    return request(`/api/user-identities/${userIdentityId}/identity-orgs`);
+  },
+
+  /** POST /api/user-identities/:userIdentityId/identity-orgs */
+  createIdentityOrg(userIdentityId, body) {
+    return request(`/api/user-identities/${userIdentityId}/identity-orgs`, {
+      method: "POST",
+      body,
+    });
+  },
+
+  /** PATCH /api/identity-orgs/:orgId */
+  updateIdentityOrg(orgId, body) {
+    return request(`/api/identity-orgs/${orgId}`, { method: "PATCH", body });
+  },
+
+  /** DELETE /api/identity-orgs/:orgId */
+  deleteIdentityOrg(orgId) {
+    return request(`/api/identity-orgs/${orgId}`, { method: "DELETE" });
+  },
+
+  /** GET /api/public/user-identities/:userIdentityId/identity-orgs (public profile page) */
+  async getPublicIdentityOrgs(userIdentityId) {
+    const res = await request(`/api/public/user-identities/${userIdentityId}/identity-orgs`);
+    return profileService.normaliseOrgRows(res);
+  },
+
+   // ── Mappers: the only place that knows the backend field names ──
+  toOrgPayload(category, name) {
+    return {
+      identityOrgCategory: category,
+      identityOrgPlatform: name,
+    };
+  },
+  fromOrgRow(row) {
+    return {
+      id: row.id,
+      category: row.identityOrgCategory ?? row.category ?? "",
+      name: row.identityOrgPlatform ?? row.platform ?? row.name ?? "",
+    };
+  },
+
+  /** Any response shape → [{ id, category, name }] */
+  normaliseOrgRows(res) {
+    const rows = Array.isArray(res) ? res : res?.data ?? res?.items ?? res?.identityOrgs ?? [];
+    return rows.map(profileService.fromOrgRow).filter((o) => o.category && o.name);
+  },
+
+  /** Find the user-identity row id (the "87") for a role's identityTypeId. */
+  async resolveUserIdentityId(identityTypeId) {
+    const res = await profileService.getUserIdentities();
+    const list = Array.isArray(res) ? res : res?.data ?? res?.items ?? [];
+    const row =
+      list.find((i) => Number(i.identityTypeId) === Number(identityTypeId)) ??
+      list.find((i) => i.isPrimary) ??
+      list[0];
+    return row?.id ?? null;
+  },
+
+  /**
+   * Make saved orgs match `wanted` exactly.
+   * wanted = [{ category, name }]
+   * Adds first, then deletes, so a failure never leaves the user with less.
+   */
+  async syncIdentityOrgs(userIdentityId, wanted) {
+    const key = (c, n) => `${c}::${n}`.toLowerCase().trim();
+
+    let rows = [];
+    try {
+      const res = await profileService.getIdentityOrgs(userIdentityId);
+      rows = Array.isArray(res) ? res : res?.data ?? res?.items ?? res?.identityOrgs ?? [];
+    } catch (err) {
+      if (err.status !== 404) throw err; // 404 = nothing saved yet
+    }
+
+    const have = new Map(
+      rows.map((r) => {
+        const o = profileService.fromOrgRow(r);
+        return [key(o.category, o.name), r.id];
+      })
+    );
+    const want = new Set(wanted.map((w) => key(w.category, w.name)));
+
+    for (const w of wanted) {
+      if (have.has(key(w.category, w.name))) continue;
+      try {
+        await profileService.createIdentityOrg(
+          userIdentityId,
+          profileService.toOrgPayload(w.category, w.name)
+        );
+      } catch (err) {
+        if (err.status !== 409) throw err; // 409 = already exists, fine
+      }
+    }
+
+    for (const [k, orgId] of have) {
+      if (!want.has(k)) await profileService.deleteIdentityOrg(orgId);
+    }
   },
 
   // ═══════════════════════════════════════════════
@@ -1296,11 +1417,11 @@ export const profileService = {
         errors.push({ section: "gender", status: err.status ?? null, message: err.message });
       }
     }
+    let userIdentityId = null;
     // ── 3.8. Save the role via the identity endpoint ─────────────────────
     if (profileSaved && identityTypeId != null) {
       const wantedId = Number(identityTypeId);
       try {
-        // Skip if this exact role is already saved (safe on retry / edit)
         let alreadySaved = false;
         try {
           const res = await profileService.getUserIdentities();
@@ -1313,7 +1434,9 @@ export const profileService = {
         if (!alreadySaved) {
           await profileService.selectUserIdentities([wantedId], wantedId);
         }
-        console.debug("[profileService] ✓ Role saved");
+        // the "87" used by the identity-orgs APIs
+        userIdentityId = await profileService.resolveUserIdentityId(wantedId);
+        console.debug("[profileService] ✓ Role saved, userIdentityId =", userIdentityId);
       } catch (err) {
         console.error("[profileService] Role save failed:", err.status, err.message, err.payload);
         errors.push({
@@ -1381,6 +1504,30 @@ export const profileService = {
         }
       }
     }
+    // ── 4.7. Identity orgs (every category except Colleges / Schools) ──
+    {
+      const cat = (draft.identityCategories ?? [])[0];
+      const usesOwnApi =
+        draft.role === 'Student' && (cat === 'Colleges' || cat === 'Schools');
+
+      const wanted =
+        cat && !usesOwnApi
+          ? (draft.identityDetails?.[cat] ?? []).map((name) => ({ category: cat, name }))
+          : [];
+
+      // New user with nothing picked → skip. Edit → still run so removed items get deleted.
+      if (profileSaved && userIdentityId != null && (isEdit || wanted.length > 0)) {
+        try {
+          await profileService.syncIdentityOrgs(userIdentityId, wanted);
+          console.debug('[profileService] ✓ Identity orgs saved');
+        } catch (err) {
+          console.error('[profileService] identity-orgs failed:', err.status, err.message, err.payload);
+          errors.push({ section: 'identity-orgs', status: err.status ?? null, message: err.message });
+        }
+      }
+      console.log('[identity-orgs] debug', { userIdentityId, cat, wanted, profileSaved, isEdit });
+    }
+
     // ── 5. Curiosity skills ──────────────────────────────────────────────
     const curiosityIds = profileService.mapNamesToIds(
       draft.curiosities ?? [],

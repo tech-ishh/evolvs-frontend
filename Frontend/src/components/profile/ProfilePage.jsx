@@ -864,7 +864,7 @@ function useToast() {
 }
 
 // ─── Profile Hero ─────────────────────────────────────────────────────────────
-function ProfileHero({ profile, user, identities, showToast, onOpenSettings, postCounts, connectionsCount, skills, college, school }) {
+function ProfileHero({ profile, user, identities, showToast, onOpenSettings, postCounts, connectionsCount, skills, college, school, identityOrgs = {} }) {
   const displayName = profile?.fullName || user?.name || 'Your Name';
   const username =
     profile?.username || (user?.email || '').split('@')[0] || 'username';
@@ -1028,6 +1028,20 @@ function ProfileHero({ profile, user, identities, showToast, onOpenSettings, pos
         )}
 
         {bio && <p className="pp-hero-bio">{bio}</p>}
+        {Object.keys(identityOrgs).length > 0 && (
+          <div className="pp-org-groups">
+            {Object.entries(identityOrgs).map(([category, names]) => (
+              <div key={category} className="pp-org-group">
+                <p className="pp-org-title">{category}</p>
+                <div className="pp-skill-tags">
+                  {names.map((n) => (
+                    <span key={n} className="pp-skill-tag">{n}</span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Stats row → "Connections" */}
         <div className="pp-stats-row" role="list" aria-label="Profile statistics">
@@ -1708,6 +1722,7 @@ export default function ProfilePage() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [college, setCollege] = useState(null);
   const [school, setSchool] = useState(null);
+  const [identityOrgs, setIdentityOrgs] = useState({});
 
   // Comment panel state
   const [openCommentPostId, setOpenCommentPostId] = useState(null);
@@ -1994,13 +2009,38 @@ export default function ProfilePage() {
     return () => { cancelled = true; };
   }, []);
   useEffect(() => {
-    let cancelled = false;  
+    let cancelled = false;
     profileService
       .getMySchool()
       .then((s) => { if (!cancelled) setSchool(s); })
       .catch((err) => console.warn('[ProfilePage] Could not load school:', err.message));
     return () => { cancelled = true; };
   }, []);
+  // ── Load identity orgs (Level 2 category + Level 3 platforms) ──
+  useEffect(() => {
+    if (!identities.length) return;
+    const primary = identities.find((i) => i.isPrimary) ?? identities[0];
+    if (primary?.id == null) return;
+
+    let cancelled = false;
+    profileService
+      .getIdentityOrgs(primary.id)
+      .then((res) => {
+        if (cancelled) return;
+        const orgs = profileService.normaliseOrgRows(res);
+        const grouped = orgs.reduce(
+          (acc, o) => ((acc[o.category] ??= []).push(o.name), acc),
+          {}
+        );
+        setIdentityOrgs(grouped);
+      })
+      .catch((err) => {
+        if (err.status !== 404) {
+          console.warn('[ProfilePage] Could not load identity orgs:', err.message);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [identities]);
 
   // ── Load posts ─────────────────────────────────────────────────────────────
   // getMyPosts uses GET /api/posts/feed + client-side filter by userId.
@@ -2384,6 +2424,7 @@ export default function ProfilePage() {
                 skills={skills}
                 college={college}
                 school={school}
+                identityOrgs={identityOrgs}
               />
 
               <SkillsCard skills={skills} onEditSkills={handleOpenSkillsModal} />

@@ -49,6 +49,7 @@ export default function UserProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('posts');
+  const [orgs, setOrgs] = useState({});
   const busy = useRef(false);
 
   // Re-read id if hash changes while this page is mounted
@@ -140,6 +141,17 @@ export default function UserProfilePage() {
         setPosts(userPosts);
         setStatus(conn?.status ?? 'none');
         setConnectionId(conn?.connectionId ?? null);
+        // identity orgs (needs that user's userIdentityId)
+        const uid = details?.userIdentityId ?? details?.primaryIdentityId; // ⚠️ see note below
+        if (uid != null) {
+          profileService
+            .getPublicIdentityOrgs(uid)
+            .then((list) => {
+              if (cancelled) return;
+              setOrgs(list.reduce((a, o) => ((a[o.category] ??= []).push(o.name), a), {}));
+            })
+            .catch(() => { });
+        }
       } catch (e) {
         if (!cancelled) setError(e.message || 'Could not load profile');
       } finally {
@@ -277,6 +289,14 @@ export default function UserProfilePage() {
                   {profile.school.name}
                 </p>
               )}
+              {Object.entries(orgs).map(([category, names]) => (
+                <div key={category} className="up-skill-group">
+                  <h3 className="up-skill-title">{category}</h3>
+                  <div className="up-skills-row">
+                    {names.map((n) => <span key={n} className="up-skill">{n}</span>)}
+                  </div>
+                </div>
+              ))}
               {profile.bio && <p className="up-bio">{profile.bio}</p>}
             </section>
 

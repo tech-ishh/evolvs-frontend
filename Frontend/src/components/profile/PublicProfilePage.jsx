@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { navigate } from '../../utils/navigate.js';
 import './PublicProfilePage.css';
+import { profileService } from '../../services/profileService.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -66,6 +67,7 @@ export default function PublicProfilePage({ username }) {
   const [posts, setPosts] = useState([]);
   const [tab, setTab] = useState('posts'); // 'posts' | 'reels'
   const [college, setCollege] = useState('');
+  const [identityOrgs, setIdentityOrgs] = useState({});
 
   useEffect(() => {
     let cancelled = false;
@@ -78,6 +80,7 @@ export default function PublicProfilePage({ username }) {
     setLearning([]);
     setCurious([]);
     setPosts([]);
+    setIdentityOrgs({});
 
     fetch(`${API_BASE_URL}/api/profile/public/${encodeURIComponent(username)}`)
       .then(async (r) => {
@@ -96,6 +99,21 @@ export default function PublicProfilePage({ username }) {
         setLearning(data?.skills?.learning ?? data?.learning ?? data?.currentlyLearning ?? []);
         setCurious(data?.skills?.curious ?? data?.curious ?? data?.curiousAbout ?? []);
         setPosts(data?.posts ?? []);
+        // identity-orgs for the primary identity
+        const list = data?.identities ?? [];
+        const primary = list.find((i) => i?.isPrimary) ?? list[0];
+        const userIdentityId = primary?.userIdentityId ?? primary?.id; // ⚠️ confirm key in Network tab
+        if (userIdentityId != null) {
+          profileService
+            .getPublicIdentityOrgs(userIdentityId)
+            .then((orgs) => {
+              if (cancelled) return;
+              setIdentityOrgs(
+                orgs.reduce((acc, o) => ((acc[o.category] ??= []).push(o.name), acc), {})
+              );
+            })
+            .catch(() => { /* none saved */ });
+        }
       })
       .catch((e) => { if (!cancelled) setError(e.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -185,6 +203,14 @@ export default function PublicProfilePage({ username }) {
             </p>
           )}
           {profile.bio && <p className="sp-bio">{profile.bio}</p>}
+          {Object.entries(identityOrgs).map(([category, names]) => (
+            <div key={category} style={{ marginTop: 10 }}>
+              <p className="sp-org-title">{category}</p>
+              <div className="sp-chips">
+                {names.map((n) => <span key={n} className="sp-chip">{n}</span>)}
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Actions */}
