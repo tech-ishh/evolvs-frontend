@@ -42,6 +42,7 @@ import {
   FileText,
   RefreshCw,
   Layers,
+  ListPlus
 } from 'lucide-react';
 import { CURIOSITY_DOMAINS } from '../onboarding/onboardingData.js';
 import InfoTip from '../info/InfoTip.jsx';
@@ -3140,29 +3141,31 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           </button>
         ))}
         {['photos', 'short_video'].includes(selectedType) && (
-          <button
-            type="button"
-            className={`hp-series-open-btn ${selectedSeries ? 'active' : ''}`}
-            onClick={() => setShowSeriesSheet(true)}
-          >
-            <Layers size={18} aria-hidden="true" />
-            {selectedSeries
-              ? `${selectedSeries.seriesName} · Part ${selectedSeries.partNumber}`
-              : 'All Series'}
-            {selectedSeries && (
-              <span
-                role="button"
-                aria-label="Remove series"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedSeries(null);
-                }}
-                style={{ display: 'inline-flex' }}
-              >
-                <X size={14} />
+          <div className="hp-series-row">
+            <button
+              type="button"
+              className="hp-series-row-main"
+              onClick={() => setShowSeriesSheet(true)}
+            >
+              <ListPlus size={20} aria-hidden="true" />
+              <span className="hp-series-row-text">
+                {selectedSeries ? selectedSeries.seriesName : 'Add to a series'}
+                {selectedSeries && <small>Part {selectedSeries.partNumber}</small>}
               </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+
+            {selectedSeries && (
+              <button
+                type="button"
+                className="hp-series-row-remove"
+                onClick={() => setSelectedSeries(null)}
+                aria-label="Remove from series"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
             )}
-          </button>
+          </div>
         )}
       </div>
 

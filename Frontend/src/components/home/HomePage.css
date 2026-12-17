@@ -4397,7 +4397,59 @@
   gap: 6px;
   margin-bottom: 10px;
 }
+.hp-series-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px;
+}
 
+.hp-series-row-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #7c3aed;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.hp-series-row-main svg { flex-shrink: 0; }
+
+/* hide the right arrow */
+.hp-series-row-main > svg:last-child { display: none; }
+
+.hp-series-row-main:hover .hp-series-row-text { text-decoration: underline; }
+
+.hp-series-row-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hp-series-row-text small {
+  margin-left: 6px;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.hp-series-row-remove {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: #6b7280;
+  cursor: pointer;
+}
 .hp-composer-type-btn {
   display: flex;
   align-items: center;

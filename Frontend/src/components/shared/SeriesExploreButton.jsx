@@ -114,7 +114,16 @@ const CSS = `
   pointer-events:auto;touch-action:manipulation}
 .se-btn:hover{background:#9535e0}
 
-.se-light{background:#f3e9ff;color:#7a2fc4}
+.se-row{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;
+  min-height:40px;margin:0;padding:4px 14px 8px;border:0;background:none;
+  font:inherit;font-size:13px;color:#4b4558;text-align:left}
+.se-row svg{flex-shrink:0}
+.se-row-name{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.se-row-action{display:inline-flex;align-items:center;gap:2px;flex-shrink:0;
+  color:#7c3aed;font-weight:600}
+button.se-row{cursor:pointer}
+button.se-row:hover .se-row-action{text-decoration:underline}
+button.se-row:focus-visible{outline:2px solid #7c3aed;outline-offset:-2px}
 .se-dark{background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(6px);
   width:fit-content;max-width:100%}
 .se-fullscreen{background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(6px);
@@ -139,6 +148,24 @@ export default function SeriesExploreButton({ info, variant = 'light', hideButto
 
   const name = resolved.seriesName || 'Series';
   const text = resolved.partNumber != null ? `${name} · Part ${resolved.partNumber}` : name;
+    if (variant === 'light') {
+    const Row = hideButton ? 'div' : 'button';
+    return (
+      <Row
+        className="se-row"
+        {...(hideButton ? {} : { type: 'button', onClick: open })}
+      >
+        <style>{CSS}</style>
+        <Layers size={16} aria-hidden="true" />
+        <span className="se-row-name" title={text}>{text}</span>
+        {!hideButton && (
+          <span className="se-row-action">
+            View series <ChevronRight size={14} aria-hidden="true" />
+          </span>
+        )}
+      </Row>
+    );
+  }
 
   return (
     <div className={`se-wrap se-${variant}`}>
