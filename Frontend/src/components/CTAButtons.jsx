@@ -1,34 +1,44 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { navigate } from '../utils/navigate.js';
-const openVideo = ()=>{
-  // <Video/>
-}
+import VideoModal from './VideoModal.jsx';
 
 export default function CTAButtons() {
+  const [showVideo, setShowVideo] = useState(false);
+
   return (
     <div className="cta-wrapper anim-fade-up-3" role="group" aria-label="Call to action buttons">
       <a
         href="/learn-more"
         id="cta-learn-more"
         className="btn"
-        style={{backgroundColor:"#6B21A8",color:"#fff",border:"2px solid #fff"}}
-        onClick={()=>openVideo()}
-        aria-label="Learn more about Stormlikes"
+        style={{ backgroundColor: "#6B21A8", color: "#fff", border: "2px solid #fff" }}
+        onClick={(e) => {
+          e.preventDefault();
+          setShowVideo(true);
+        }}
+        aria-label="See how Evolvs works"
       >
         <span>See How Evolvs Works</span>
         <ArrowUpRight size={18} aria-hidden="true" />
       </a>
+
       <a
-         href="/signup"
+        href="/signup"
         id="cta-buy-now"
         onClick={(e) => { e.preventDefault(); navigate('/signup'); }}
         className="btn btn-secondary"
-        aria-label="Buy followers, likes or views now"
+        aria-label="Join Evolvs"
       >
         <span>Join Evolvs</span>
         <ArrowUpRight size={18} aria-hidden="true" />
       </a>
+
+      <VideoModal
+        isOpen={showVideo}
+        onClose={() => setShowVideo(false)}
+        videoSrc="/video.mp4"
+      />
 
       <style>{`
         .cta-wrapper {
