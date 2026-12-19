@@ -1703,7 +1703,7 @@ function SkillsCard({ skills, onEditSkills }) {
 
 // ─── ROOT: ProfilePage ────────────────────────────────────────────────────────
 export default function ProfilePage() {
-  const authUser = authService.getCurrentUser();
+  const authUser = useMemo(() => authService.getCurrentUser(), []);
   const authUserId =
     authUser?.id ??
     authUser?.userId ??
@@ -1735,7 +1735,11 @@ export default function ProfilePage() {
    * connectionsCount — real accepted-connection count from GET /api/connections.
    * null = loading, number = resolved.
    */
-  const [connectionsCount, setConnectionsCount] = useState(null);
+  const CONN_KEY = `evolv-conn-count-${authUserId}`;
+  const [connectionsCount, setConnectionsCount] = useState(() => {
+    const cached = sessionStorage.getItem(CONN_KEY);
+    return cached !== null ? Number(cached) : null;
+  });
   /** Guard: postIds currently being deleted (prevents duplicate requests). */
   const pendingDelete = useRef(new Set());
   // Recomputed whenever posts change (API load, socket updates, delete)
@@ -2124,23 +2128,25 @@ export default function ProfilePage() {
   // ── Load connections count (GET /api/connections) ──────────────────────────
   // Runs once on mount. Shows real accepted-connection count in the stats row.
   useEffect(() => {
-    if (!authUser) return;
+    if (authUserId == null) return;
     let cancelled = false;
 
     connectionService
       .getMyConnections()
       .then((list) => {
         if (cancelled) return;
-        setConnectionsCount(Array.isArray(list) ? list.length : 0);
+        const n = Array.isArray(list) ? list.length : 0;
+        setConnectionsCount(n);
+        sessionStorage.setItem(CONN_KEY, String(n));
       })
       .catch((err) => {
         if (cancelled) return;
         console.warn('[ProfilePage] Could not load connections count:', err.message);
-        setConnectionsCount(0);
+        setConnectionsCount((prev) => prev ?? 0);
       });
 
     return () => { cancelled = true; };
-  }, [authUser]);
+  }, [authUserId, CONN_KEY]);
 
   // ── Socket.IO for profile page ─────────────────────────────────────────────
   useEffect(() => {

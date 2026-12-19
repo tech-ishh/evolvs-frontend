@@ -982,6 +982,37 @@ export default function MessagesPage() {
     }
   };
 
+  // Open a chat requested from a profile page ("Message" button)
+  useEffect(() => {
+    if (convLoading) return;               // wait until the list has loaded
+
+    let target = null;
+    try {
+      const raw = sessionStorage.getItem('evolv-chat-with');
+      if (raw) {
+        sessionStorage.removeItem('evolv-chat-with');   // use only once
+        target = JSON.parse(raw);
+      }
+    } catch { /* ignore */ }
+    if (!target?.userId) return;
+
+    const existing = conversations.find(
+      (c) => String(c.userId) === String(target.userId)
+    );
+
+    if (existing) {
+      handleSelectConversation(existing);
+    } else {
+      handleStartChat({
+        userId: target.userId,
+        name: target.name,
+        username: target.username,
+        avatarUrl: target.avatarUrl,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [convLoading]);
+
   const handleSend = useCallback(async (text) => {
     if (!activeId) return;
     const convId = activeId;

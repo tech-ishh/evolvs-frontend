@@ -51,6 +51,8 @@ export default function UserProfilePage() {
   const [tab, setTab] = useState('posts');
   const [orgs, setOrgs] = useState({});
   const busy = useRef(false);
+  const [msgNotice, setMsgNotice] = useState('');
+
 
   // Re-read id if hash changes while this page is mounted
   useEffect(() => {
@@ -67,7 +69,7 @@ export default function UserProfilePage() {
   useEffect(() => {
     if (userId && me != null && String(userId) === String(me)) go('/profile');
   }, [userId, me]);
-
+  useEffect(() => { setMsgNotice(''); }, [status, userId]);
   // Load profile + posts + connection status
   useEffect(() => {
     if (!userId) return;
@@ -112,7 +114,7 @@ export default function UserProfilePage() {
               username: c.username || '',
               avatar: c.avatar || '',
               bio: '',
-              field: c.field ,
+              field: c.field,
               connectionsCount: null,
               skills: null,
             }
@@ -196,6 +198,35 @@ export default function UserProfilePage() {
     } finally {
       busy.current = false;
     }
+  };
+  const handleMessage = () => {
+    setMsgNotice('');
+
+    if (status !== 'connected') {
+      setMsgNotice(
+        status === 'pending'
+          ? 'Your connection request is pending. You can message once it is accepted.'
+          : status === 'incoming'
+            ? 'Accept their connection request first, then you can message.'
+            : 'Connect with this person first, then you can message.'
+      );
+      return;
+    }
+
+    try {
+      sessionStorage.setItem(
+        'evolv-chat-with',
+        JSON.stringify({
+          userId,
+          name: profile?.name || profile?.username || 'User',
+          username: profile?.username || '',
+          avatarUrl: profile?.avatar || '',
+        })
+      );
+    } catch { /* ignore */ }
+
+    go('/messages');
+    window.dispatchEvent(new Event('navigated'));
   };
 
   const openPost = (post) => {
@@ -309,12 +340,16 @@ export default function UserProfilePage() {
               >
                 {CONNECT_LABEL[status]}
               </button>
-              <button type="button" className="up-btn" onClick={() => go('/messages')}>
+              <button type="button" className="up-btn" onClick={handleMessage}>
                 Message
               </button>
             </section>
 
-            {/* Skills */}
+            {msgNotice && (
+              <p role="alert" style={{ margin: '8px 0 0', fontSize: 13, color: '#aa45f5', fontWeight: 600 }}>
+                {msgNotice}
+              </p>
+            )}
             {/* Skills */}
             {profile.skills?.length > 0 && (() => {
               const grouped = new Set([

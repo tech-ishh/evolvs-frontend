@@ -13,10 +13,10 @@ function getUserIdFromPath() {
 
 // label + style for each connection status
 const CONNECT_CONFIG = {
-  none: { label: '+ Connect', cls: 'primary' },
-  pending: { label: 'Requested', cls: '' },
+  none: { label: 'Connect', cls: 'primary' },
+  pending: { label: 'Requested', cls: 'pending' },
   incoming: { label: 'Accept', cls: 'primary' },
-  connected: { label: 'Connected', cls: '' },
+  connected: { label: 'Connected', cls: 'connected' },
 };
 
 function PersonAvatar({ src, name }) {
@@ -43,6 +43,7 @@ export default function ConnectionsPage() {
   // { [userId]: { status, connectionId } }  — MY relationship with each person
   const [statusMap, setStatusMap] = useState({});
   const busy = useRef(new Set());
+  const [statusReady, setStatusReady] = useState(false);
 
   // Re-read the id if the URL changes while this page is mounted
   useEffect(() => {
@@ -91,6 +92,7 @@ export default function ConnectionsPage() {
     const obj = {};
     map.forEach((value, key) => { obj[String(key)] = value; });
     setStatusMap(obj);
+    setStatusReady(true);
   }, [me]);
 
   useEffect(() => { loadStatuses(); }, [loadStatuses]);
@@ -170,15 +172,20 @@ export default function ConnectionsPage() {
       </header>
 
       <main className="up-body">
-        {loading && <p className="up-note">Loading connections...</p>}
+        {loading && (
+          <ul className="cp-list" aria-busy="true">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <li key={i} className="cp-item cp-skeleton">
+                <span className="cp-sk-avatar" />
+                <span className="cp-sk-lines"><i /><i /></span>
+              </li>
+            ))}
+          </ul>
+        )}
         {!loading && error && <p className="up-note up-error">{error}</p>}
 
         {!loading && !error && (
           <>
-            <p className="cp-total">
-              <strong>{total}</strong> {total === 1 ? 'connection' : 'connections'}
-            </p>
-
             {people.length > 0 && (
               <div className="cp-search">
                 <Search size={16} aria-hidden="true" />
@@ -216,7 +223,7 @@ export default function ConnectionsPage() {
                         </span>
                       </button>
 
-                      {!isMe && (
+                      {!isMe && statusReady && (
                         <button
                           type="button"
                           className={`cp-btn ${config.cls}`}
@@ -240,9 +247,54 @@ export default function ConnectionsPage() {
 }
 
 const CSS = `
-.cp-total{margin:4px 0 14px;font-size:14px;color:#8b7aa3}
-.cp-total strong{color:#1a0a2e;font-size:16px}
+.cp-search{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;background:#fff;border:1px solid rgba(9,3,15,.1);border-radius:14px;color:#8b7aa3;transition:border-color .2s,box-shadow .2s}
+.cp-search:focus-within{border-color:#aa45f5;box-shadow:0 0 0 3px rgba(170,69,245,.12)}
+.cp-search input{flex:1;min-width:0;border:none;outline:none;background:transparent;font:inherit;font-size:14px;color:#1a0a2e}
 
+.cp-list{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:10px}
+
+/* one card per person: [ avatar + name ........ button ] */
+.cp-item{display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px 8px 8px;background:#fff;border:1px solid rgba(9,3,15,.08);border-radius:18px;box-shadow:0 1px 3px rgba(26,10,46,.04);transition:border-color .2s,box-shadow .2s}
+.cp-item:hover{border-color:rgba(170,69,245,.4);box-shadow:0 4px 14px rgba(170,69,245,.1)}
+
+.cp-row{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:4px;background:none;border:none;border-radius:12px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.cp-row:focus-visible{outline:2px solid #aa45f5;outline-offset:2px}
+
+.cp-avatar{flex-shrink:0;width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid rgba(170,69,245,.18)}
+.cp-avatar-fallback{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#aa45f5,#7c2fd0);color:#fff;font-weight:700;border:none}
+
+.cp-info{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.cp-name{font-size:15px;font-weight:700;color:#1a0a2e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-username{font-size:12.5px;color:#8b7aa3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.cp-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;padding:8px 14px;border-radius:999px;border:1.5px solid #aa45f5;background:#fff;color:#aa45f5;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;transition:background .2s,color .2s,transform .1s}
+.cp-btn:active{transform:scale(.96)}
+.cp-btn.primary{background:#aa45f5;color:#fff}
+.cp-btn.primary:hover{background:#9535e0;border-color:#9535e0}
+.cp-btn.connected{background:rgba(170,69,245,.1);border-color:transparent;color:#8a2fd6}
+.cp-btn.connected:hover{background:rgba(170,69,245,.18)}
+.cp-btn.pending{background:#f4f1f8;border-color:transparent;color:#8b7aa3}
+
+/* skeleton */
+.cp-skeleton{pointer-events:none}
+.cp-sk-avatar{width:48px;height:48px;border-radius:50%;margin:4px;background:#eee8f5;animation:cp-pulse 1.2s ease-in-out infinite}
+.cp-sk-lines{display:flex;flex-direction:column;gap:8px;flex:1}
+.cp-sk-lines i{display:block;height:11px;border-radius:6px;background:#eee8f5;animation:cp-pulse 1.2s ease-in-out infinite}
+.cp-sk-lines i:first-child{width:45%}
+.cp-sk-lines i:last-child{width:28%}
+@keyframes cp-pulse{50%{opacity:.45}}
+
+.cp-empty{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;padding:64px 16px;text-align:center;color:#8b7aa3;background:#fff;border:1px dashed rgba(9,3,15,.15);border-radius:18px}
+.cp-empty-icon{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:rgba(170,69,245,.1);color:#aa45f5}
+
+/* small phones */
+@media (max-width:400px){
+  .cp-item{padding:6px 10px 6px 6px;gap:6px}
+  .cp-avatar,.cp-sk-avatar{width:42px;height:42px}
+  .cp-row{gap:10px}
+  .cp-name{font-size:14px}
+  .cp-btn{padding:7px 11px;font-size:12px}
+}
 .cp-search{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;background:#fff;border:1px solid rgba(9,3,15,.1);border-radius:12px;color:#8b7aa3}
 .cp-search:focus-within{border-color:#aa45f5}
 .cp-search input{flex:1;min-width:0;border:none;outline:none;background:transparent;font:inherit;font-size:14px;color:#1a0a2e}
