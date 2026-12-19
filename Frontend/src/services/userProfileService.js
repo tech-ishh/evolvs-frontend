@@ -37,7 +37,7 @@ function normaliseSuggestion(row) {
     profileImage: u.avatarUrl ?? u.avatar ?? u.profileImage ?? '',
     domain:
       u.primaryRole ?? u.role ?? u.identity?.name ?? u.identityType?.name ??
-      shared[0] ?? 'Community Member',
+      shared[0] ,
     matched: shared.slice(0, 3),
   };
 }
@@ -130,7 +130,7 @@ function normaliseProfile(raw, fallbackId) {
     avatar: p.avatarUrl ?? p.avatar ?? p.profileImage ?? '',
     bio: p.bio ?? p.about ?? p.description ?? '',
     gender: p.gender ?? null,
-    field: p.role ?? p.field ?? p.headline ?? 'Community Member',
+    field: p.role ?? p.field ?? p.headline,
     connectionsCount,
     skills: toSkillList(p.skills ?? root.skills ?? p.interests),
   };

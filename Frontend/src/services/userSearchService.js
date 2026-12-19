@@ -11,7 +11,7 @@ const normaliseUser = (u) => ({
   name: u.fullName ?? u.name ?? u.displayName ?? u.username ?? "",
   username: u.username ?? u.email?.split("@")[0] ?? "",
   avatar: u.avatarUrl ?? u.avatar ?? u.profileImage ?? "",
-  field: u.field ?? u.role ?? "Community Member",
+  field: u.field ?? u.role,
 });
 
 export const userSearchService = {

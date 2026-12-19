@@ -25,6 +25,7 @@ const CSS = `
   display: flex; align-items: center; gap: 12px;
   margin: 10px 0 0; padding: 0 16px;
   width: 100%; box-sizing: border-box;
+   justify-content:space-between;
 }
 .sr-back {
   display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
@@ -33,10 +34,6 @@ const CSS = `
   transition: border-color .2s, color .2s, transform .15s;
 }
 .sr-back:hover { border-color: #7c3aed; color: #7c3aed; transform: translateX(-2px); }
-.sr-header-title {
-  flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 700; color: #2d1b4e;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
 
 /* ===== Feed column: full width + centered content ===== */
 .sr-feed {
@@ -101,6 +98,7 @@ const CSS = `
   margin-top: 12px; padding: 9px 18px; border: none; border-radius: 20px;
   background: #7c3aed; color: #fff; font-weight: 600; cursor: pointer;
 }
+
 .sr-end { text-align: center; font-size: 12px; color: #8b7aa3; padding: 8px 0 24px; }
 
 /* ===== Mobile ===== */
@@ -362,8 +360,6 @@ export default function SeriesPage({ seriesId: seriesIdProp }) {
           <button type="button" className="sr-back" onClick={goHome}>
             <ArrowLeft size={16} aria-hidden="true" /> Back
           </button>
-
-          <h1 className="sr-header-title">{series?.name || 'Series'}</h1>
 
           <button
             type="button"

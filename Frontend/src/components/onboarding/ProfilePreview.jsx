@@ -1,7 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { EASE_SMOOTH } from '../motionVariants';
-import { FOCUS_DOMAINS,GENDERS, resolvedRole } from './onboardingData';
+import { FOCUS_DOMAINS, GENDERS, resolvedRole } from './onboardingData';
+import Avatar from '../shared/Avatar.jsx';
 
 const ROW = {
   hidden: { opacity: 0, y: 6 },
@@ -75,7 +76,7 @@ export default function ProfilePreview({ draft }) {
 
       <div className="pp-identity">
         <span className="pp-avatar">
-          {draft.profilePhoto ? <img src={draft.profilePhoto} alt="" /> : null}
+          <Avatar src={draft.profilePhoto} name={draft.name || draft.username} />
         </span>
         <span className="pp-username">
           {draft.username.trim() ? `@${draft.username.trim()}` : '@username'}

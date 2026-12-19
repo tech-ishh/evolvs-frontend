@@ -1,5 +1,6 @@
 import { authService } from './authService.js';
 import { navigate } from '../utils/navigate.js';
+import { justCompletedOnboarding, clearOnboardingDone } from './onboardingGate.js';
 
 const TOKEN_KEY = 'evolv_auth_token';
 
@@ -14,12 +15,21 @@ export const getRequiredRoute = async () => {
 export const guardProtectedRoute = async () => {
   if (isTokenExpired()) { navigate('/login'); return false; }
 
-  const route = await authService.getPostLoginRoute().catch(() => null);
+  // Just finished onboarding: never bounce back
+  if (justCompletedOnboarding()) return true;
 
-  // server unreachable: stay on the current page instead of redirecting
+  const route = await authService.getPostLoginRoute().catch(() => null);
+  console.log('[guard] required route =', route, '| current =', window.location.pathname);
+
+  // server unreachable: stay where we are
   if (route == null) return true;
 
-  if (route !== '/home') {
+  // Only force onboarding when it is truly required
+  const mustOnboard = route === '/onboarding';
+  // From /home, still follow the server's choice (e.g. /explore-gems)
+  const homeRedirect = window.location.pathname === '/home' && route !== '/home';
+
+  if (mustOnboard || homeRedirect) {
     navigate(route);
     window.dispatchEvent(new Event('navigated'));
     return false;
@@ -116,5 +126,6 @@ export const forceLogout = (reason = 'expired') => {
 
   localStorage.removeItem('evolve-onboarding-draft');
   localStorage.removeItem('evolve-onboarding-draft-owner');
+  clearOnboardingDone();
   setTimeout(() => { redirecting = false; }, 1000);
 };

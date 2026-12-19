@@ -370,9 +370,7 @@ export const profileService = {
       error.status = 401;
       throw error;
     }
-    if (!(file instanceof File)) {
-      throw new Error("Avatar image is required. Please select a profile photo.");
-    }
+    
 
     const { identityTypeIds, ...rest } = data;
     const ids = (identityTypeIds ?? []).map(Number).filter(Number.isFinite);
@@ -394,7 +392,7 @@ export const profileService = {
         if (value !== undefined && value !== null) formData.append(key, String(value));
       });
       variant.add(formData);
-      formData.append(AVATAR_FIELD, file); // field name must be "file"
+      if (file instanceof File) formData.append(AVATAR_FIELD, file); // photo optional
 
       const response = await fetch(`${API_BASE_URL}/api/profile`, {
         method: "POST",
@@ -1111,10 +1109,11 @@ export const profileService = {
   /** Forget the "complete" flag so the next call re-checks the server.
  *  (Known skills are kept, so nothing already learned is lost.) */
   invalidateSkillMap() {
-    _skillNameToIdCache = null;
-    _skillIdToNameCache = null;
-    _skillMapPromise = null;
-  },
+  _skillNameToIdCache = null;
+  _skillIdToNameCache = null;
+  _skillMapPromise = null;
+  try { localStorage.removeItem(SKILL_CACHE_KEY); } catch { /* ignore */ }
+},
 
   async fetchSkillNameToIdMap() {
     if (_skillNameToIdCache) return _skillNameToIdCache;
@@ -1606,7 +1605,7 @@ export const profileService = {
     } else {
       console.debug("[profileService] ✓ All profile sections submitted successfully");
     }
-
+    invalidateProfile();
     return { errors };
   },
 

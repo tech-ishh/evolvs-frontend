@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import { EASE_SMOOTH } from '../motionVariants';
 import IdentityDetails from './IdentityDetails';
+import { getStep1Errors } from './validation';
+import Avatar from '../shared/Avatar.jsx';
 import { AGE_RANGES, GENDERS, COUNTRIES, GOAL_MAX, ROLES, ROLE_OTHER, validateUsername } from './onboardingData';
 
 const USERNAME_MIN = 3;
@@ -137,24 +139,42 @@ function CountrySelect({ value, onChange, invalid }) {
 export default function StepIdentity({ draft, setDraft, showErrors }) {
   const inputRef = useRef(null);
 
-  const nameError = showErrors && draft.name.trim().length === 0;
-  const usernameError = validateUsername(draft.username);
-  const showUsernameError = showErrors && (draft.username.trim().length === 0 || usernameError);
-  const roleError = showErrors && !draft.role;
-  const customRoleError = showErrors && draft.role === ROLE_OTHER && draft.customRole.trim().length === 0;
-  const countryError = showErrors && draft.country.trim().length === 0;
+  const [touched, setTouched] = useState({});
+  const [photoError, setPhotoError] = useState('');
+
+  const errors = getStep1Errors(draft);
+  const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
+  // Field chhodya pachi (blur) ke Continue dabavya pachi error dekhase
+  const showErr = (key) => (showErrors || touched[key]) && errors[key];
 
   const handlePhoto = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // same photo fari select kari shakay
     if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Please choose an image file (JPG, PNG or WebP).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('Image is too large. Maximum size is 5 MB.');
+      return;
+    }
+
+    setPhotoError('');
     const reader = new FileReader();
     reader.onload = () =>
       setDraft((d) => ({
         ...d,
-        profilePhoto: reader.result, // data URL — local preview only
-        profilePhotoFile: file,       // actual File object — sent to backend on submit
+        profilePhoto: reader.result,
+        profilePhotoFile: file,
       }));
     reader.readAsDataURL(file);
+  };
+
+  const removePhoto = () => {
+    setPhotoError('');
+    setDraft((d) => ({ ...d, profilePhoto: null, profilePhotoFile: null }));
   };
 
   const pickRole = (role) => {
@@ -203,18 +223,34 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
 
       <div className="step-form">
         <div className="identity-row">
-          <button
-            type="button"
-            className="photo-circle"
-            onClick={() => inputRef.current?.click()}
-            aria-label={draft.profilePhoto ? 'Change profile photo' : 'Add profile photo'}
-          >
-            {draft.profilePhoto ? (
-              <img src={draft.profilePhoto} alt="Profile" />
-            ) : (
-              <span className="photo-plus">+ Add photo</span>
+          <div className="photo-col">
+            <button
+              type="button"
+              className="photo-circle"
+              onClick={() => inputRef.current?.click()}
+              aria-label={draft.profilePhoto ? 'Change profile photo' : 'Add profile photo'}
+            >
+              {draft.profilePhoto ? (
+                <Avatar src={draft.profilePhoto} name={draft.name} />
+              ) : (
+                <span className="photo-plus">
+                  + Add photo
+                  <br />
+                  (optional)
+                </span>
+              )}
+            </button>
+
+            {draft.profilePhoto && (
+              <button type="button" className="photo-remove" onClick={removePhoto}>
+                Remove
+              </button>
             )}
-          </button>
+            {photoError && (
+              <span className="ob-inline-error" role="alert">{photoError}</span>
+            )}
+          </div>
+
           <input
             ref={inputRef}
             type="file"
@@ -230,24 +266,29 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
               <span className="ob-field-label">FULL NAME</span>
               <input
                 type="text"
-                className="ob-input"
+                className={`ob-input ${showErr('name') ? 'invalid' : ''}`}
                 placeholder="e.g. Priya Sharma"
                 value={draft.name}
+                maxLength={50}
                 onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+                onBlur={() => touch('name')}
+                aria-invalid={!!showErr('name')}
               />
-              <InlineError show={!!nameError} message="Please tell us your name." />
+              <InlineError show={!!showErr('name')} message={errors.name} />
             </label>
 
             <label className="ob-field">
               <span className="ob-field-label">USERNAME</span>
               <input
                 type="text"
-                className="ob-input"
+                className={`ob-input ${showErr('username') ? 'invalid' : ''}`}
                 placeholder="e.g. priya_sharma21"
                 value={draft.username}
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
+                onBlur={() => touch('username')}
+                aria-invalid={!!showErr('username')}
                 onChange={(e) =>
                   setDraft((d) => ({
                     ...d,
@@ -258,14 +299,7 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
                   }))
                 }
               />
-              <InlineError
-                show={!!showUsernameError}
-                message={
-                  draft.username.trim().length === 0
-                    ? 'Pick a username so people can find you.'
-                    : usernameError || ''
-                }
-              />
+              <InlineError show={!!showErr('username')} message={errors.username} />
             </label>
             <p className="ob-hint">
               Your username is how people will find you. Example: <strong>priya_sharma21</strong>
@@ -320,7 +354,7 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
             >
               <input
                 type="text"
-                className="ob-input"
+                className={`ob-input ${showErrors && errors.customRole ? 'invalid' : ''}`}
                 placeholder="Tell us what describes you..."
                 value={draft.customRole}
                 onChange={(e) => setDraft((d) => ({ ...d, customRole: e.target.value }))}
@@ -328,8 +362,8 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
             </motion.div>
           )}
 
-          <InlineError show={!!roleError} message="Pick the one that fits best." />
-          <InlineError show={!!customRoleError} message="Tell us what describes you." />
+          <InlineError show={!!(showErrors && errors.role)} message={errors.role} />
+          <InlineError show={!!(showErrors && errors.customRole)} message={errors.customRole} />
         </div>
         {/* ─── SUBCATEGORIES + DETAILS (new) ─── */}
         <IdentityDetails draft={draft} setDraft={setDraft} />
@@ -340,9 +374,9 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
               <CountrySelect
                 value={draft.country}
                 onChange={(country) => setDraft((d) => ({ ...d, country }))}
-                invalid={!!countryError}
+                invalid={!!(showErrors && errors.country)}
               />
-              <InlineError show={!!countryError} message="Select your country." />
+              <InlineError show={!!(showErrors && errors.country)} message={errors.country} />
             </div>
 
             <div className="ob-field gender-field">
@@ -382,13 +416,15 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
                   key={r}
                   type="button"
                   className={`ob-chip ${draft.ageRange === r ? 'selected' : ''}`}
-                  onClick={() => setDraft((d) => ({ ...d, ageRange: draft.ageRange === r ? '' : r }))}
+                  onClick={() => setDraft((d) => ({ ...d, ageRange: r }))}
+                  aria-pressed={draft.ageRange === r}
                   whileTap={{ scale: 0.98 }}
                 >
                   {r}
                 </motion.button>
               ))}
             </div>
+            <InlineError show={!!(showErrors && errors.ageRange)} message={errors.ageRange} />
           </div>
         </div>
 

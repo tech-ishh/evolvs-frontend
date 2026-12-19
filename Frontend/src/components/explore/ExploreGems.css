@@ -142,8 +142,7 @@
     gap: 10px;
   }
 
-  .eg-skip-btn,
-  .eg-profile-appearance-btn {
+  .eg-skip-btn {
     padding: 12px 16px;
     font-size: 14px;
   }
@@ -154,52 +153,16 @@
     align-items: stretch;
   }
 
-  .eg-skip-btn,
-  .eg-profile-appearance-btn {
+  .eg-skip-btn{
     flex: 1;
     justify-content: center;
   }
-}
-/* Profile Appearance Button */
-.eg-profile-appearance-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: #07040D;
-  color: #FFFFFF;
-  font-family: var(--font-body, 'Inter', sans-serif);
-  font-size: 0.85rem;
-  font-weight: 700;
-  border: 2.5px solid #07040D;
-  border-radius: 14px;
-  padding: 11px 22px;
-  cursor: pointer;
-  transition:
-    background 200ms ease,
-    transform 180ms ease,
-    box-shadow 200ms ease;
-  white-space: nowrap;
-  letter-spacing: 0.01em;
-}
-
-.eg-profile-appearance-btn:hover {
-  background: #1a0d2e;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 14px rgba(9, 3, 15, 0.3);
-}
-
-.eg-profile-appearance-btn:active {
-  transform: scale(0.97);
 }
 
 .eg-btn-arrow {
   font-size: 1rem;
   line-height: 1;
   transition: transform 200ms ease;
-}
-
-.eg-profile-appearance-btn:hover .eg-btn-arrow {
-  transform: translateX(3px);
 }
 
 /* ─── Interest strip ────────────────────────────────────────── */

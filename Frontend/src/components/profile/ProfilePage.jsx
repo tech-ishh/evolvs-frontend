@@ -247,7 +247,7 @@ function ProfileSidebar({ user, profile, isSidebarOpen, setIsSidebarOpen }) {
                 aria-label="View my profile"
                 title="View my profile"
               >
-                <Avatar src={avatarSrc} name={displayName} size={36} />
+                <Avatar src={user.profilePhoto} name={user.name} size={36} />
               </button>
               <div className="pp-sidebar-user-info">
                 <span className="pp-sidebar-user-name">{displayName}</span>

@@ -253,14 +253,14 @@ export const authService = {
 
   async isOnboardingComplete() {
     try {
-      const status = await authService.getOnboardingStatus();
-      return Object.values(status).every(Boolean);
+      const s = await authService.getOnboardingStatus();
+      // avatar is optional, so it is NOT part of the completion rule
+      return Boolean(s.hasUsername && s.hasRole && s.hasInterests);
     } catch (err) {
       if (err.status === 401) {
         authService.logout();
-        throw err;
       }
-      return false;
+      throw err;           // let callers decide; don't pretend "incomplete"
     }
   },
 
@@ -274,7 +274,7 @@ export const authService = {
       return complete ? "/home" : "/onboarding";
     } catch (err) {
       if (err.status === 401) return "/login";
-      return "/onboarding";
+      return null;         // unknown: guards will not redirect
     }
   },
   /**

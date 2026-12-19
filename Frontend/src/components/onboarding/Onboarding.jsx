@@ -10,6 +10,8 @@ import StepCuriosity from './StepCuriosity';
 import StepSkills from './StepSkills';
 import { guardOnboardingRoute } from '../../services/sessionService.js';
 import CompletionScreen from './CompletionScreen';
+import { getStep1Errors } from './validation';
+import { markOnboardingDone } from '../../services/onboardingGate.js';
 import {
   initialProfile,
   isStepComplete,
@@ -22,7 +24,7 @@ import { authService } from '../../services/authService';
 import { navigate } from '../../utils/navigate.js';
 import { invalidateProfile } from '../../services/profileFetch.js';
 
-const CRITICAL_SECTIONS = ['auth', 'profile', 'avatar', 'identity', 'curiosity', 'college', 'school', 'identity-orgs'];
+const CRITICAL_SECTIONS = ['auth', 'profile', 'identity', 'curiosity', 'college', 'school', 'identity-orgs'];
 
 const TOTAL_STEPS = 3;
 const DRAFT_KEY = 'evolve-onboarding-draft';
@@ -99,15 +101,8 @@ const STEP_COMPONENTS = {
 function getGateReason(step, draft) {
   switch (step) {
     case 1: {
-      if (draft.name.trim().length === 0) return 'Your name is needed to continue.';
-      if (draft.username.trim().length === 0) return 'Pick a username to continue.';
-      const err = validateUsername(draft.username);
-      if (err) return `Username: ${err.toLowerCase()}`;
-      if (!draft.role) return 'Pick what describes you to continue.';
-      if (draft.role === ROLE_OTHER && draft.customRole.trim().length === 0)
-        return 'Tell us what describes you.';
-      if (!draft.country.trim()) return 'Select your country to continue.';
-      return null;
+      const e = getStep1Errors(draft);
+      return e.name || e.username || e.role || e.customRole || e.country || e.ageRange || null;
     }
     case 2:
       return `Choose at least ${MIN_CURIOSITIES} to continue.`;
@@ -163,7 +158,15 @@ function describeSubmitError(errors = []) {
       goToStep: 1,
     };
   }
-
+  if (text.includes('agerange')) {
+    return { message: 'Please select your age range to continue.', goToStep: 1 };
+  }
+  if (text.includes('countrycode') || text.includes('country')) {
+    return { message: 'Please select your country to continue.', goToStep: 1 };
+  }
+  if (text.includes('gender')) {
+    return { message: 'Please check your gender selection and try again.', goToStep: 1 };
+  }
   if (
     text.includes("avatar") ||
     text.includes("profile photo") ||
@@ -205,18 +208,25 @@ function describeSubmitError(errors = []) {
   if (errors.some((item) => item.status === 404)) {
     return {
       message: "We couldn't find some of your profile information. Please try again.",
+      goToStep: 1,
     };
   }
 
   if (errors.some((item) => item.status >= 500)) {
     return {
       message: "Our server had a problem saving your profile. Please try again in a few minutes.",
+
     };
   }
 
-  // Keep the actual details available while debugging.
+  // Any other profile-field problem lives on step 1, so send them there.
+  if (errors.some((item) => item.section === 'profile')) {
+    return { message: friendlyFallback(details), goToStep: 1 };
+  }
+
   return { message: friendlyFallback(details) };
 }
+
 
 export default function Onboarding() {
   const [step, setStep] = useState(1);
@@ -281,13 +291,21 @@ export default function Onboarding() {
 
 
   const isComplete = step > TOTAL_STEPS;
-  const canContinue = isStepComplete(Math.min(step, TOTAL_STEPS), draft);
   const gateReason = getGateReason(step, draft);
+  const stepValid = (s, d) =>
+    isStepComplete(s, d) && (s !== 1 || Object.keys(getStep1Errors(d)).length === 0);
+  const canContinue = stepValid(Math.min(step, TOTAL_STEPS), draft);
   const StepComponent = STEP_COMPONENTS[step] || StepIdentity;
 
   const goNext = useCallback(() => {
-    if (!isStepComplete(step, draft)) {
+    if (!stepValid(step, draft)) {
       setShowErrors(true);
+      // pehla error par scroll karo
+      requestAnimationFrame(() => {
+        document
+          .querySelector('.ob-step-slot .ob-inline-error, .ob-step-slot .ob-input.invalid')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
       return;
     }
     setShowErrors(false);
@@ -296,6 +314,13 @@ export default function Onboarding() {
     pendingStepRef.current = Math.min(step + 1, TOTAL_STEPS + 1);
     setPhase('leaving');
   }, [step, draft]);
+  const goBack = useCallback(() => {
+    if (step <= 1) return;
+    setShowErrors(false);
+    setSubmitError('');
+    pendingStepRef.current = step - 1;
+    setPhase('leaving'); // reuses your existing leave → swap → enter animation
+  }, [step]);
 
   // Phase 1 — hold the leave pose, then swap in the next step content.
   useEffect(() => {
@@ -319,67 +344,70 @@ export default function Onboarding() {
   }, [phase]);
 
   const handleEnter = useCallback(async () => {
-    if (isSubmitting.current) return;
-    isSubmitting.current = true;
-    setSubmitting(true);
-    setSubmitError('');
-    setSubmitDetail('');
+  if (isSubmitting.current) return;
+  isSubmitting.current = true;
+  setSubmitting(true);
+  setSubmitError('');
+  setSubmitDetail('');
 
-    try {
-      const result = await profileService.submitOnboardingDraft(draft, { isEdit });
-      const errors = Array.isArray(result?.errors) ? result.errors : [];
+  try {
+    const result = await profileService.submitOnboardingDraft(draft, { isEdit });
+    const errors = Array.isArray(result?.errors) ? result.errors : [];
+    const critical = errors.filter((item) => CRITICAL_SECTIONS.includes(item.section));
 
+    if (critical.length > 0) {
+      console.error('[Onboarding] Profile save failed:', critical);
+      const { message, goToStep } = describeSubmitError(critical);
+      setSubmitError(message);
+      if (goToStep) {
+        setShowErrors(true);
+        setStep(goToStep);
+        setTimeout(() => {
+          document
+            .querySelector('.ob-step-slot .ob-inline-error, .ob-step-slot .ob-input.invalid')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+      }
+      return;
+    }
 
-      const critical = errors.filter((item) => CRITICAL_SECTIONS.includes(item.section));
+    let status = null;
+    try { status = await authService.getOnboardingStatus(); }
+    catch (e) { console.error('[onboarding] status check failed', e); }
+    console.log('[onboarding] status after submit', status);
 
-      if (critical.length > 0) {
-        console.error('[Onboarding] Profile save failed:', critical);
-        const { message, goToStep } = describeSubmitError(critical);
-        setSubmitError(message);
-        // Technical detail goes to the console only, not to the user
-        setSubmitDetail('');
-        if (goToStep) {
-          setShowErrors(true);
-          setStep(goToStep);
-        }
+    if (status) {
+      const missing = [];
+      if (!status.hasUsername) missing.push('username');
+      if (!status.hasRole) missing.push('role');
+      if (!status.hasInterests) missing.push('interests');
+
+      if (missing.length > 0) {
+        setSubmitError(
+          `Almost there. The server still has no ${missing.join(', ')} for your account. Please add it again.`
+        );
+        setShowErrors(true);
+        setStep(!status.hasUsername || !status.hasRole ? 1 : 2);
         return;
       }
-      let status = null;
-      try { status = await authService.getOnboardingStatus(); } catch { /* ignore */ }
-
-      if (status) {
-        const missing = [];
-        if (!status.hasUsername) missing.push('username');
-        if (!status.hasAvatar) missing.push('profile photo');
-        if (!status.hasRole) missing.push('role');
-        if (!status.hasInterests) missing.push('interests');
-
-        if (missing.length > 0) {
-          const needsStep1 = !status.hasUsername || !status.hasAvatar || !status.hasRole;
-          setSubmitError(
-            `Almost there. The server still has no ${missing.join(', ')} for your account. Please add it again.`
-          );
-          setShowErrors(true);
-          setStep(needsStep1 ? 1 : 2);
-          return;
-        }
-      }
-    } catch (err) {
-      console.error('[Onboarding] Unexpected error:', err);
-      setSubmitError('Something went wrong. Please try again.');
-      setSubmitDetail('');  
-      return;
-    } finally {
-      isSubmitting.current = false;
-      setSubmitting(false);
     }
 
     try {
       window.localStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem('evolv-edit-profile');
     } catch { /* ignore */ }
+
+    if (!isEdit) markOnboardingDone();
     navigate(isEdit ? '/profile' : '/explore-gems');
-  }, [draft, isEdit]);
+    window.dispatchEvent(new Event('navigated'));
+  } catch (err) {
+    console.error('[Onboarding] Unexpected error:', err);
+    setSubmitError('Something went wrong. Please try again.');
+  } finally {
+    isSubmitting.current = false;
+    setSubmitting(false);
+  }
+}, [draft, isEdit]);
 
   useEffect(() => {
     let cancelled = false;
@@ -477,8 +505,15 @@ export default function Onboarding() {
                 {loadingEdit ? (
                   <p className="step-sub">Loading your profile…</p>
                 ) : isComplete ? (
-                  <CompletionScreen draft={draft} onEnter={handleEnter} error={submitError} submitting={submitting} isEdit={isEdit} detail="" />
-                ) : (
+                  <CompletionScreen
+                    draft={draft}
+                    onEnter={handleEnter}
+                    onBack={goBack}
+                    error={submitError}
+                    submitting={submitting}
+                    isEdit={isEdit}
+                    detail=""
+                  />) : (
                   <StepComponent draft={draft} setDraft={setDraft} showErrors={showErrors} />
                 )}
               </div>
@@ -493,19 +528,25 @@ export default function Onboarding() {
           {/* ─── Bottom navigation ─── */}
           {!isComplete && (
             <div className="ob-footer">
+              {step > 1 ? (
+                <button type="button" className="ob-back-btn" onClick={goBack} disabled={submitting}>
+                  ← Back
+                </button>
+              ) : (
+                <span className="ob-footer-spacer" />
+              )}
+
               {gateReason && !canContinue && (
                 <span className="ob-gate-reason">{gateReason}</span>
               )}
               {submitError && !isComplete && (
-                <span className="ob-inline-error" role="alert">
-                  {submitError}
-                </span>
+                <span className="ob-inline-error" role="alert">{submitError}</span>
               )}
               <motion.button
                 type="button"
                 className={`ob-primary-btn ${canContinue ? '' : 'disabled'}`}
                 onClick={goNext}
-                disabled={!canContinue || submitting}
+                disabled={submitting}
                 whileTap={canContinue ? { scale: 0.98 } : undefined}
                 aria-busy={submitting}
                 aria-disabled={!canContinue || submitting}
@@ -1531,7 +1572,21 @@ export default function Onboarding() {
           padding: 18px 20px;
           background: #FBFAFE;
         }
-        .completion-cta { margin-top: 26px; align-self: flex-start; }
+       .completion-actions {
+  margin-top: 26px;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+.completion-actions .ob-back-btn,
+.completion-actions .ob-primary-btn {
+  min-height: 48px;
+  padding: 12px 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.completion-cta { margin-top: 0; }
 
         /* ─── Profile preview (inside card) ─── */
         .pp-card {
@@ -1812,7 +1867,13 @@ export default function Onboarding() {
           .ob-back-btn { flex: 1; }
           .ob-primary-btn { flex: 1; }
           .ob-gate-reason { order: 3; flex: 1 0 100%; text-align: left; }
-          .completion-cta { align-self: stretch; width: 100%; }
+          .completion-actions { gap: 10px; }
+.completion-actions .ob-back-btn,
+.completion-actions .ob-primary-btn {
+  flex: 1;
+  padding: 12px 14px;
+}
+.completion-cta { width: auto; }
         }
 
         @media (max-width: 430px) {
@@ -2005,6 +2066,42 @@ export default function Onboarding() {
   .skill-tab-title { font-size: 0.56rem; letter-spacing: 0.03em; }
   .skill-tab { padding: 7px 3px; }
 }
+  .photo-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  max-width: 130px;
+  text-align: center;
+}
+.photo-remove {
+  padding: 4px 12px;
+  border: 2px solid var(--dark, #09030F);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ob-input.invalid { border-color: #d1293d; }
+.ob-input.invalid:focus { box-shadow: 0 0 0 3px rgba(209, 41, 61, 0.16); }
+
+.avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.default-avatar {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ECDCFB;
+  color: #6B21A8;
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1;
+  user-select: none;
+}
+.pp-avatar .default-avatar { font-size: 0.95rem; }
 
       `}</style>
     </main>

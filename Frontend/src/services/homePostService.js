@@ -140,6 +140,54 @@ const request = async (path, options = {}) => {
     clearTimeout(timeoutId);
   }
 };
+/** Upload FormData with progress + timing logs. Used for image/video posts. */
+const uploadWithProgress = (path, formData, onProgress) =>
+  new Promise((resolve, reject) => {
+    const token = getToken();
+    const xhr = new XMLHttpRequest();
+    const startedAt = performance.now();
+    let uploadedAt = null;
+
+    xhr.open('POST', `${API_BASE_URL}${path}`);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.timeout = 10 * 60 * 1000; // 10 minutes (fetch version aborted at 2)
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        onProgress?.(Math.round((e.loaded / e.total) * 100), 'uploading');
+      }
+    };
+    xhr.upload.onload = () => {
+      uploadedAt = performance.now();
+      onProgress?.(100, 'processing'); // file fully sent, waiting for the server
+    };
+
+    xhr.onload = () => {
+      const done = performance.now();
+      console.info(
+        `[upload] ${path} → upload: ${Math.round((uploadedAt ?? done) - startedAt)}ms, ` +
+        `server: ${Math.round(done - (uploadedAt ?? startedAt))}ms, status ${xhr.status}`
+      );
+
+      let payload = {};
+      try { payload = JSON.parse(xhr.responseText); } catch { /* ignore */ }
+
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(payload);
+
+      if (xhr.status === 401 && token) forceLogout();
+      const message = Array.isArray(payload?.message)
+        ? payload.message.join(' ')
+        : payload?.message || payload?.error || `Request failed (${xhr.status})`;
+      const err = new Error(message);
+      err.status = xhr.status;
+      err.payload = payload;
+      reject(err);
+    };
+
+    xhr.onerror = () => reject(new Error('Network error while uploading. Please try again.'));
+    xhr.ontimeout = () => reject(new Error('Upload timed out. Try a smaller file.'));
+    xhr.send(formData); // browser sets the multipart boundary itself
+  });
 
 const SKILL_FIELDS = (p) => [
   p.skills, p.postSkills, p.post_skills, p.skillTags, p.tags,
@@ -290,26 +338,17 @@ export const homePostService = {
     return posts;
   },
 
-  async createImagePost(caption, imageFile, skillIds = [], seriesId = null) {
-    if (!getToken()) {
-      throw new Error("Please log in before creating a post.");
-    }
-    if (!imageFile) {
-      throw new Error("Please select an image to upload.");
-    }
+  async createImagePost(caption, imageFile, skillIds = [], seriesId = null, onProgress = null) {
+    if (!getToken()) throw new Error("Please log in before creating a post.");
+    if (!imageFile) throw new Error("Please select an image to upload.");
 
     const formData = new FormData();
     formData.append("caption", caption ?? "");
     formData.append("image", imageFile);
     formData.append('skillIds', JSON.stringify(skillIds));
-    // Series select kari hoy tyare j moklo, nahi to field j nahi (backend ma null)
     if (seriesId != null) formData.append('seriesId', String(seriesId));
 
-    const payload = await request(IMAGE_POST_ENDPOINT, {
-      method: "POST",
-      body: formData,
-    });
-
+    const payload = await uploadWithProgress(IMAGE_POST_ENDPOINT, formData, onProgress);
     return this._normalisePost(payload, "image");
   },
 
@@ -320,36 +359,24 @@ export const homePostService = {
    * @returns {Promise<object>} Normalised feed-post object ready for the feed.
    * @throws {Error} On auth failure, network error, or server error.
    */
-  async createVideoPost(caption, videoFile, skillIds = [], seriesId = null) {
-    if (!getToken()) {
-      throw new Error("Please log in before creating a post.");
-    }
-    if (!videoFile) {
-      throw new Error("Please select a video to upload.");
-    }
+  // homePostService.js
+  async createVideoPost(caption, videoFile, skillIds = [], seriesId = null, onProgress = null) {
+    if (!getToken()) throw new Error("Please log in before creating a post.");
+    if (!videoFile) throw new Error("Please select a video to upload.");
 
     const formData = new FormData();
     formData.append("caption", caption ?? "");
     formData.append("video", videoFile);
-    formData.append('skillIds', JSON.stringify(skillIds));
-    if (seriesId != null) formData.append('seriesId', String(seriesId));
+    formData.append("skillIds", JSON.stringify(skillIds));
+    if (seriesId != null) formData.append("seriesId", String(seriesId));
 
-    const payload = await request(VIDEO_POST_ENDPOINT, {
-      method: "POST",
-      body: formData,
-    });
-
+    const payload = await uploadWithProgress(VIDEO_POST_ENDPOINT, formData, onProgress);
     return this._normalisePost(payload, "video");
   },
 
   // ── Legacy generic createPost (non-media types) ──────────────────────────────
   /**
    * Create a text / article / question / achievement post.
-   *
-   * These types do not use the confirmed image/video endpoints.
-   * They continue to POST to /api/posts with a JSON-like FormData body.
-   * When the backend adds proper support the mapping can be tightened.
-   *
    * @param {object} postData
    * @param {string} postData.type
    * @param {string} postData.caption
@@ -1154,8 +1181,7 @@ export const homePostService = {
           p.creator?.field ??
           p.user?.field ??
           p.author?.field ??
-          "Community Member",
-
+          "",
         avatar:
           p.creator?.avatar ??
           p.creator?.avatarUrl ??

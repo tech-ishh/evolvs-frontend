@@ -204,7 +204,7 @@ async function getUserSuggestionsJson() {
       name: u.userName || `User ${u.userId}`,
       hasUsername: Boolean(u.userName),
       avatar: u.avatarUrl || '',         
-      role: primary?.name ?? 'Community Member',
+      role: primary?.name ,
       identities: identities.map((i) => i.name),
       postCount: Number(u.totalPostCount ?? 0),
       appreciate: Number(rr.APPRECIATE ?? 0),

@@ -1,62 +1,51 @@
 import React from 'react';
 
 /**
- * AnimatedLogo component using existing animated MP4 logo.
- * Must stay visually and mathematically centered in the navbar.
+ * AnimatedLogo: navbar ma centered logo.
  */
 export default function AnimatedLogo({ className = '' }) {
   return (
     <>
-       <a href="/" className="logo">
-        <img src="/logo-remove.png" alt="Logo" />
+      <a href="/" className={`logo ${className}`} aria-label="Evolvs home">
+        <img src="/logo-remove.png" alt="Evolvs" />
       </a>
+
       <style>{`
-        .animated-logo-link {
+        .logo {
           display: flex;
           align-items: center;
           justify-content: center;
           text-decoration: none;
-          height: 100%;
           line-height: 0;
           cursor: pointer;
         }
 
-        // .animated-logo-video {
-        //   width: 130px;
-        //   height: 44px;
-        //   object-fit: contain;
-        //   display: block;
-        //   filter: drop-shadow(0 2px 4px rgba(9, 3, 15, 0.08));
-        //   transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
-        // }
-
-        // .animated-logo-link:hover .animated-logo-video {
-        //   transform: scale(1.02);
-        // }
         .logo img {
-  width: 120px;
-  height: auto;
-  display: block;
-}
-
-        @media (max-width: 768px) {
-          .animated-logo-video {
-            width: 110px;
-            height: 38px;
-          }
+          width: 170px;          /* desktop */
+          height: auto;
+          display: block;
+          transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
         }
-          .logo img {
-  width: 100px;
-}
 
+        .logo:hover img {
+          transform: scale(1.03);
+        }
+
+        /* Tablet */
+        @media (max-width: 1024px) {
+          .logo img { width: 140px; }
+        }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+          .logo img { width: 115px; }
+        }
+
+        /* Small mobile */
         @media (max-width: 390px) {
-          .animated-logo-video {
-            width: 95px;
-            height: 34px;
-          }
+          .logo img { width: 100px; }
         }
       `}</style>
-    
     </>
   );
 }

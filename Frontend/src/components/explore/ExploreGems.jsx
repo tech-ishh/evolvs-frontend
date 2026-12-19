@@ -528,14 +528,6 @@ export default function ExploreGems() {
             <button type="button" className="eg-skip-btn" onClick={handleSkip}>
               Skip for now <span aria-hidden="true">→</span>
             </button>
-            <button
-              type="button"
-              className="eg-profile-appearance-btn"
-              onClick={() => setShowAppearanceModal(true)}
-              aria-label="Open profile appearance settings"
-            >
-              Profile Appearance <span className="eg-btn-arrow">→</span>
-            </button>
           </div>
         </div>
 

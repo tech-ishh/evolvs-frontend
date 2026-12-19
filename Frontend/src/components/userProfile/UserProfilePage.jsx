@@ -112,7 +112,7 @@ export default function UserProfilePage() {
               username: c.username || '',
               avatar: c.avatar || '',
               bio: '',
-              field: c.field || 'Community Member',
+              field: c.field ,
               connectionsCount: null,
               skills: null,
             }

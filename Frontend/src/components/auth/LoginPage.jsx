@@ -146,6 +146,7 @@ const AtSignIcon = () => (
     <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"></path>
   </svg>
 );
+
 const GOOGLE_ERRORS = {
   google_cancelled: "Google sign-in was cancelled.",
   google_code_reused: "That Google sign-in link was already used. Please try again.",
@@ -153,6 +154,15 @@ const GOOGLE_ERRORS = {
   google_failed: "Google sign-in failed. Please try again.",
   google_not_registered: "No account found for this Google email. Please sign up first.", // NEW
 };
+
+const OTP_COUNTDOWN_SECONDS = 300; // 5 minutes
+
+const formatCountdown = (secs) => {
+  const m = Math.floor(secs / 60);
+  const s = String(secs % 60).padStart(2, '0');
+  return `${m}:${s}`; // e.g. 4:59
+};
+
 const LoginPage = () => {
   const isAuthPath = () =>
     ['/login', '/signup'].includes(window.location.pathname);
@@ -187,6 +197,7 @@ const LoginPage = () => {
 
   const [otpName, setOtpName] = useState("");
   const [accountMissing, setAccountMissing] = useState(false);
+  const [emailExists, setEmailExists] = useState(false);
 
   const [googleRedirect] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -450,6 +461,7 @@ const LoginPage = () => {
     setErrorMessage("");
     setSuccessMessage("");
     setAccountMissing(false);
+    setEmailExists(false);
     setOtpName("");
     setOtpSent(false);
     setOtpCode("");
@@ -474,6 +486,7 @@ const LoginPage = () => {
     setAuthMethod("email");
     setErrorMessage("");
     setSuccessMessage("");
+    setEmailExists(false);
     setFieldErrors({});
   };
 
@@ -507,7 +520,12 @@ const LoginPage = () => {
         await redirectAfterLogin();
       }
     } catch (err) {
-      setErrorMessage(err.message || "Authentication failed.");
+      if (activeTab === "signup" && (err.status === 409 || /already|registered|exist/i.test(err.message))) {
+        setEmailExists(true);
+        setErrorMessage("This email is already registered. Please log in instead.");
+      } else {
+        setErrorMessage(err.message || "Authentication failed.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -518,6 +536,7 @@ const LoginPage = () => {
     setErrorMessage("");
     setSuccessMessage("");
     setAccountMissing(false);
+    setEmailExists(false);
 
     const err = emailError(email);
     if (err) { setErrorMessage(err); return; }
@@ -534,10 +553,16 @@ const LoginPage = () => {
         otpName
       );
       setOtpSent(true);
-      setCountdown(30);
+      setCountdown(OTP_COUNTDOWN_SECONDS);
       setSuccessMessage(res.message || "OTP code sent to your email!");
     } catch (error) {
-      if (activeTab === "login" && (error.status === 404 || /no account/i.test(error.message))) {
+      const alreadyRegistered =
+        error.status === 409 || /already|registered|exist/i.test(error.message);
+
+      if (activeTab === "signup" && alreadyRegistered) {
+        setEmailExists(true);
+        setErrorMessage("This email is already registered. Please log in instead.");
+      } else if (activeTab === "login" && (error.status === 404 || /no account/i.test(error.message))) {
         setAccountMissing(true);
         setErrorMessage("No account found with this email.");
       } else {
@@ -594,7 +619,7 @@ const LoginPage = () => {
       const res = await authService.forgotPassword(email.trim());
       setSuccessMessage(res.message || "Password reset OTP sent successfully.");
       setForgotStep("otp");
-      setCountdown(30);
+      setCountdown(OTP_COUNTDOWN_SECONDS);
     } catch (err) {
       setErrorMessage(err.message || "Failed to send password reset OTP.");
     } finally {
@@ -643,6 +668,15 @@ const LoginPage = () => {
     setOtpSent(false);
     setOtpCode("");
     goAuth('/signup');
+  };
+  const switchToLoginKeepEmail = () => {
+    setEmailExists(false);
+    setErrorMessage("");
+    setSuccessMessage("");
+    setOtpSent(false);
+    setOtpCode("");
+    setOtpName("");
+    goAuth('/login');   // email stays filled in
   };
 
   const handleLogout = () => {
@@ -853,11 +887,16 @@ const LoginPage = () => {
                             aria-label="Email"
                             placeholder="Enter your email"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={(e) => { setEmail(e.target.value); if (emailExists) setEmailExists(false); }}
                             onBlur={() => setFieldErrors((prev) => ({ ...prev, email: emailError(email) }))}
                           />
                         </div>
                         {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
+                        {emailExists && (
+                          <button type="button" className="forgot-btn" onClick={switchToLoginKeepEmail}>
+                            Already registered? Log in with this email →
+                          </button>
+                        )}
                       </div>
 
                       <div className="field-group field-animate" style={{ "--i": activeTab === "signup" ? 3 : 1 }}>
@@ -1036,7 +1075,7 @@ const LoginPage = () => {
                           type="email"
                           placeholder="Email address"
                           value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          onChange={(e) => { setEmail(e.target.value); if (emailExists) setEmailExists(false); }}
                           disabled={otpSent}
                           required
                         />
@@ -1063,6 +1102,12 @@ const LoginPage = () => {
                         </button>
                       )}
 
+                      {emailExists && (
+                        <button type="button" className="forgot-btn" onClick={switchToLoginKeepEmail}>
+                          Already registered? Log in with this email →
+                        </button>
+                      )}
+
                       <button type="submit" className="main-login-btn" disabled={isLoading}>
                         {isLoading ? (
                           <span className="loader-spinner"></span>
@@ -1075,7 +1120,7 @@ const LoginPage = () => {
                       {otpSent && (
                         <div className="otp-resend-row">
                           <button type="button" className="forgot-btn" disabled={countdown > 0 || isLoading} onClick={handleSendEmailOTP}>
-                            {countdown > 0 ? `Resend OTP in ${countdown}s` : "Resend OTP"}
+                            {countdown > 0 ? `Resend OTP in ${formatCountdown(countdown)}` : "Resend OTP"}
                           </button>
                           <button type="button" className="forgot-btn change-num-btn" onClick={() => setOtpSent(false)}>
                             Change Email
@@ -1195,7 +1240,7 @@ const LoginPage = () => {
                               disabled={countdown > 0 || isLoading}
                               onClick={handleSendForgotOtp}
                             >
-                              {countdown > 0 ? `Resend OTP in ${countdown}s` : "Resend OTP"}
+                              {countdown > 0 ? `Resend OTP in ${formatCountdown(countdown)}` : "Resend OTP"}
                             </button>
 
                             <button
@@ -1303,37 +1348,6 @@ const LoginPage = () => {
               )}
             </div>
           </section>
-
-          {/* Bottom Discover Card */}
-          {/* <div className="review-card">
-            <div className="discover-number">01</div>
-            <strong className="discover-label">DISCOVER</strong>
-            <p>
-              Find people, ideas and skills
-              <br />
-              that match your interests.
-            </p>
-          </div> */}
-
-          {/* Bottom Features Card – Why EVOLV? */}
-          {/* <div className="features-card">
-            <div className="features-card-title">BUILT DIFFERENT</div>
-
-            <div>
-              <span className="feature-icon">🧠</span>
-              <p>Skill-first</p>
-            </div>
-
-            <div>
-              <span className="feature-icon">🌱</span>
-              <p>Meaningful content</p>
-            </div>
-
-            <div>
-              <span className="feature-icon">🤝</span>
-              <p>Real connections</p>
-            </div>
-          </div> */}
         </main>
       </div>
     </div>

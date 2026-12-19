@@ -12,7 +12,7 @@ const STAGGER = (i) => ({
   },
 });
 
-export default function CompletionScreen({ draft, onEnter, error, submitting, isEdit = false, detail }) {
+export default function CompletionScreen({ draft, onEnter, onBack, error, submitting, isEdit = false, detail }) {
   return (
     <div className="completion-body">
       <motion.span className="step-index" variants={STAGGER(0)} initial="hidden" animate="visible">
@@ -26,21 +26,33 @@ export default function CompletionScreen({ draft, onEnter, error, submitting, is
           ? 'Check the preview on the right, then update your profile.'
           : 'Your profile is taking shape. Check the preview on the right \u2014 that\u2019s how others will see you.'}      </motion.p>
 
-      <motion.button
-        type="button"
-        className="ob-primary-btn completion-cta"
-        onClick={onEnter}
-        variants={STAGGER(3)}
-        disabled={submitting}
-        initial="hidden"
-        animate="visible"
-        whileTap={{ scale: 0.98 }}
-      >
-        {submitting
-          ? (isEdit ? 'Updating…' : 'Entering…')
-          : (isEdit ? 'Update Profile ✓' : 'Enter EVOLV →')}      
-        </motion.button>
+            <div className="completion-actions">
+        {onBack && (
+          <button
+            type="button"
+            className="ob-back-btn"
+            onClick={onBack}
+            disabled={submitting}
+          >
+            ← Back
+          </button>
+        )}
 
+        <motion.button
+          type="button"
+          className="ob-primary-btn completion-cta"
+          onClick={onEnter}
+          variants={STAGGER(3)}
+          disabled={submitting}
+          initial="hidden"
+          animate="visible"
+          whileTap={{ scale: 0.98 }}
+        >
+          {submitting
+            ? (isEdit ? 'Updating…' : 'Entering…')
+            : (isEdit ? 'Update Profile ✓' : 'Enter EVOLV →')}
+        </motion.button>
+      </div>
       {error && (
         <>
           <span className="ob-inline-error" role="alert">

@@ -795,7 +795,7 @@ function HomeHeader({ user, profileAvatar, profileName, onOpenSidebar, onOpenRig
         )}
       </div>
 
-      <div className="hp-feed-header-right" style={{ display: 'flex', justifyContent: 'end', alignItems: 'center', gap: '12px' }}>
+      <div className="hp-feed-header-right" style={{ display: 'flex', justifyContent: 'end', alignItems: 'center', }}>
         <button
           type="button"
           className="hp-icon-btn hp-mobile-search-btn"
@@ -809,7 +809,6 @@ function HomeHeader({ user, profileAvatar, profileName, onOpenSidebar, onOpenRig
           className="hp-icon-btn"
           aria-label={`Messages${messageCount ? ` (${messageCount} new)` : ''}`}
           onClick={() => navigate('/messages')}
-          style={{ marginRight: '10px' }}
         >
           <MessageCircle size={20} aria-hidden="true" />
           {messageCount > 0 && (
@@ -1286,7 +1285,7 @@ function FeedPostBase({ post, isMostLearned, onLike, onSave, onFollow, onAppreci
                 </span>
               )}
             </div>
-            <span className="hp-post-creator-field">{post.creator.field} · {post.timestamp}</span>
+            <span className="hp-post-creator-field">{post.creator.field} {post.timestamp}</span>
           </div>
         </div>
         <div className="hp-post-header-right">
@@ -2504,6 +2503,13 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   const [selectedSeries, setSelectedSeries] = useState(null);
   const [showSeriesSheet, setShowSeriesSheet] = useState(false);
 
+  const [uploadPct, setUploadPct] = useState(0);
+  const [uploadPhase, setUploadPhase] = useState('');
+  const handleProgress = (pct, phase) => {
+    setUploadPct(pct);
+    setUploadPhase(phase || 'uploading');
+  };
+
   const skillIdMapRef = useRef(null);
 
   const [postData, setPostData] = useState({
@@ -2676,7 +2682,8 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
 
     setIsPosting(true);
     setPostError('');
-
+    setUploadPct(0);
+    setUploadPhase('');
     try {
       // Convert selected skill names -> backend IDs
       const skillIds = await resolveSkillIds(selectedSkills);
@@ -2688,7 +2695,7 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
         id: user?.id ?? user?.userId ?? user?._id,
         name: profileName || user?.name || user?.username || 'You',
         username: user?.username || '',
-        field: user?.field || 'Community Member',
+        field: user?.field,
         avatar: profileAvatar || user?.avatar || user?.profileImage || '',
       };
 
@@ -2699,7 +2706,8 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           caption.trim(),
           postData.files[0],
           skillIds,
-          seriesIdToSend
+          seriesIdToSend,
+          handleProgress
         );
         if (!newPost.creator?.name) newPost = { ...newPost, creator: me };
 
@@ -2708,7 +2716,8 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           caption.trim(),
           postData.files[0],
           skillIds,
-          seriesIdToSend
+          seriesIdToSend,
+          handleProgress
         );
         if (!newPost.creator?.name) newPost = { ...newPost, creator: me };
 
@@ -2814,6 +2823,8 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
       setPostError(error.message || 'Something went wrong. Please try again.');
     } finally {
       setIsPosting(false);
+      setUploadPct(0);
+      setUploadPhase('');
     }
   };
 
@@ -2837,6 +2848,7 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   };
 
   const isMultiple = selectedType === 'photos';
+  const totalMB = previewFiles.reduce((n, f) => n + (f.file?.size || 0), 0) / 1048576;
   const articleWords = postData.content.trim()
     ? postData.content.trim().split(/\s+/).length
     : 0;
@@ -3091,7 +3103,12 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
 
         </div>
       )}
-
+      {previewFiles.length > 0 && (
+        <p className="hp-file-size-note">
+          {totalMB.toFixed(1)} MB selected
+          {selectedType === 'short_video' && totalMB > 50 && ' · large video, upload may take a while'}
+        </p>
+      )}
       {/* ─────────────────────────────
           Content Types
       ───────────────────────────── */}
@@ -3188,6 +3205,11 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
         )}
 
         <div className="hp-composer-footer">
+          {isPosting && uploadPct > 0 && (
+            <div className="hp-upload-bar" aria-hidden="true">
+              <div className="hp-upload-fill" style={{ width: `${uploadPct}%` }} />
+            </div>
+          )}
           <button
             type="button"
             className="hp-composer-post-btn"
@@ -3197,7 +3219,13 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
               (isMediaType && !caption.trim())
             }
           >
-            {isPosting ? 'Posting...' : 'Post'}
+            {isPosting
+              ? uploadPhase === 'processing'
+                ? 'Processing…'
+                : uploadPct > 0
+                  ? `Uploading ${uploadPct}%`
+                  : 'Posting...'
+              : 'Post'}
           </button>
         </div>
 
