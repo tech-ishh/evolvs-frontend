@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect, Suspense, lazy } from 'react';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import { seriesService } from '../../services/seriesService.js';
+import { createPortal } from 'react-dom';
 
 const ShareSheet = lazy(() => import('../shared/ShareSheet.jsx'));
 const CommentPanel = lazy(() => import('../shared/CommentPanel.jsx'));
@@ -2488,6 +2489,69 @@ function SkillPickerModal({ initialSelected = [], validNames = null, onClose, on
     </div>
   );
 }
+function MediaPreviewModal({ item, onClose, onChooseAnother }) {
+  const isVideo = item.type.startsWith('video/');
+  const isImage = item.type.startsWith('image/');
+  const sizeMB = ((item.file?.size || 0) / 1048576).toFixed(1);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  return createPortal(
+    <div
+      className="hp-mpreview-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Preview before posting"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="hp-mpreview">
+        <button type="button" className="hp-mpreview-close" onClick={onClose} aria-label="Close preview">
+          <X size={20} />
+        </button>
+
+        <div className="hp-mpreview-stage">
+          {isImage && <img src={item.url} alt={item.name} />}
+          {isVideo && (
+            <video
+              src={item.url}
+              controls
+              autoPlay
+              playsInline
+              controlsList="nodownload noplaybackrate nofullscreen noremoteplayback"
+              disablePictureInPicture
+              disableRemotePlayback
+              onContextMenu={(e) => e.preventDefault()}
+            />
+          )}
+        </div>
+
+        <div className="hp-mpreview-info">
+          <span className="hp-mpreview-name">{item.name}</span>
+          <span className="hp-mpreview-size">{sizeMB} MB</span>
+        </div>
+
+        <div className="hp-mpreview-actions">
+          <button type="button" className="hp-mpreview-btn ghost" onClick={onChooseAnother}>
+            Wrong file? Choose another
+          </button>
+          <button type="button" className="hp-mpreview-btn primary" onClick={onClose}>
+            Looks good
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
 
 function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   const [selectedType, setSelectedType] = useState('text');
@@ -2502,7 +2566,7 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   const [validNames, setValidNames] = useState(null);
   const [selectedSeries, setSelectedSeries] = useState(null);
   const [showSeriesSheet, setShowSeriesSheet] = useState(false);
-
+  const [previewItem, setPreviewItem] = useState(null);
   const [uploadPct, setUploadPct] = useState(0);
   const [uploadPhase, setUploadPhase] = useState('');
   const handleProgress = (pct, phase) => {
@@ -2596,15 +2660,20 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   // Remove selected file
   // ─────────────────────────────────────
   const removeFile = (index) => {
+    const removed = previewFiles[index];
+    if (removed) URL.revokeObjectURL(removed.url);
+
     setPostData((prev) => ({
       ...prev,
       files: prev.files.filter((_, i) => i !== index),
     }));
+    setPreviewFiles((prev) => prev.filter((_, i) => i !== index));
+    setPreviewItem(null);
 
-    setPreviewFiles((prev) =>
-      prev.filter((_, i) => i !== index)
-    );
+    // allow re-selecting the same file again
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
+
   const resolveSkillIds = async (names) => {
     if (!skillIdMapRef.current) {
       const idToName = await profileService.fetchSkillIdToNameMap(); // { id: name }
@@ -3058,49 +3127,62 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
       ───────────────────────────── */}
       {previewFiles.length > 0 && (
         <div className="hp-composer-file-preview">
+          {previewFiles.map((item, index) => {
+            const isImg = item.type.startsWith('image/');
+            const isVid = item.type.startsWith('video/');
 
-          {previewFiles.map((item, index) => (
-            <div
-              className="hp-composer-file-item"
-              key={`${item.name}-${index}`}
-            >
+            return (
+              <div className="hp-composer-file-item" key={`${item.name}-${index}`}>
+                <div
+                  className="hp-preview-open"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View ${item.name} full size`}
+                  onClick={() => setPreviewItem({ ...item, index })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setPreviewItem({ ...item, index });
+                    }
+                  }}
+                >
+                  {isImg && <img src={item.url} alt={item.name} />}
 
-              {/* Image Preview */}
-              {item.type.startsWith('image/') && (
-                <img
-                  src={item.url}
-                  alt={item.name}
-                />
-              )}
+                  {isVid && (
+                    <>
+                      {/* no "controls" → no 3-dot menu on the thumbnail */}
+                      <video
+                        src={`${item.url}#t=0.1`}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        disablePictureInPicture
+                        tabIndex={-1}
+                      />
+                      <span className="hp-preview-play" aria-hidden="true">
+                        <Play size={16} fill="currentColor" />
+                      </span>
+                    </>
+                  )}
 
-              {/* Video Preview */}
-              {item.type.startsWith('video/') && (
-                <video
-                  src={item.url}
-                  controls
-                />
-              )}
+                  {!isImg && !isVid && (
+                    <div className="hp-composer-document-preview">
+                      📄
+                      <span>{item.name}</span>
+                    </div>
+                  )}
+                </div>
 
-              {/* Document */}
-              {!item.type.startsWith('image/') &&
-                !item.type.startsWith('video/') && (
-                  <div className="hp-composer-document-preview">
-                    📄
-                    <span>{item.name}</span>
-                  </div>
-                )}
-
-              <button
-                type="button"
-                onClick={() => removeFile(index)}
-                aria-label={`Remove ${item.name}`}
-              >
-                ×
-              </button>
-
-            </div>
-          ))}
-
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); removeFile(index); }}
+                  aria-label={`Remove ${item.name}`}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
       {previewFiles.length > 0 && (
@@ -3277,6 +3359,16 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           validNames={validNames}
           onClose={() => setShowSkillPicker(false)}
           onApply={setSelectedSkills}
+        />
+      )}
+      {previewItem && (
+        <MediaPreviewModal
+          item={previewItem}
+          onClose={() => setPreviewItem(null)}
+          onChooseAnother={() => {
+            removeFile(previewItem.index);
+            fileInputRef.current?.click();
+          }}
         />
       )}
     </div>
