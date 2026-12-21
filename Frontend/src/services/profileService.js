@@ -48,6 +48,7 @@ const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL ?? "";
 /** Token key matches authService.js exactly. */
 const TOKEN_KEY = "evolv_auth_token";
 const AVATAR_FIELD = "file";
+const AVATAR_DELETE_READY = false; // set to true when DELETE /api/profile/avatar is ready
 
 /** Read the stored token from whichever storage it was saved in (mirrors authService). */
 const getToken = () =>
@@ -370,7 +371,7 @@ export const profileService = {
       error.status = 401;
       throw error;
     }
-    
+
 
     const { identityTypeIds, ...rest } = data;
     const ids = (identityTypeIds ?? []).map(Number).filter(Number.isFinite);
@@ -513,6 +514,12 @@ export const profileService = {
     invalidateProfile();
     return payload;
 
+  },
+  /** DELETE /api/profile/avatar */
+  async removeAvatar() {
+    const res = await request("/api/profile/avatar", { method: "DELETE" });
+    invalidateProfile();
+    return res;
   },
 
   /** GET /api/profile/complete */
@@ -686,7 +693,7 @@ export const profileService = {
     return profileService.normaliseOrgRows(res);
   },
 
-   // ── Mappers: the only place that knows the backend field names ──
+  // ── Mappers: the only place that knows the backend field names ──
   toOrgPayload(category, name) {
     return {
       identityOrgCategory: category,
@@ -1109,11 +1116,11 @@ export const profileService = {
   /** Forget the "complete" flag so the next call re-checks the server.
  *  (Known skills are kept, so nothing already learned is lost.) */
   invalidateSkillMap() {
-  _skillNameToIdCache = null;
-  _skillIdToNameCache = null;
-  _skillMapPromise = null;
-  try { localStorage.removeItem(SKILL_CACHE_KEY); } catch { /* ignore */ }
-},
+    _skillNameToIdCache = null;
+    _skillIdToNameCache = null;
+    _skillMapPromise = null;
+    try { localStorage.removeItem(SKILL_CACHE_KEY); } catch { /* ignore */ }
+  },
 
   async fetchSkillNameToIdMap() {
     if (_skillNameToIdCache) return _skillNameToIdCache;
@@ -1402,6 +1409,15 @@ export const profileService = {
         "Avatar will not be uploaded. The user can re-select the photo after reload."
       );
     }
+
+    if (AVATAR_DELETE_READY && isEdit && profileSaved && draft.photoRemoved && !draft.profilePhoto) {
+      try {
+        await profileService.removeAvatar();
+      } catch (err) {
+        errors.push({ section: "avatar-remove", status: err.status ?? null, message: err.message });
+      }
+    }
+
     // ── 3.6. Gender fallback (only right after create) ───────────────────
     if (profileSaved && profileCreated && draft.gender) {
       try {

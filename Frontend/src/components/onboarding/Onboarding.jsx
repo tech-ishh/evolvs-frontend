@@ -24,7 +24,7 @@ import { authService } from '../../services/authService';
 import { navigate } from '../../utils/navigate.js';
 import { invalidateProfile } from '../../services/profileFetch.js';
 
-const CRITICAL_SECTIONS = ['auth', 'profile', 'identity', 'curiosity', 'college', 'school', 'identity-orgs'];
+const CRITICAL_SECTIONS = ['auth', 'profile', 'identity', 'curiosity', 'college', 'school', 'identity-orgs', 'avatar-remove'];
 
 const TOTAL_STEPS = 3;
 const DRAFT_KEY = 'evolve-onboarding-draft';
@@ -133,6 +133,9 @@ function describeSubmitError(errors = []) {
     .join(" ");
 
   const text = details.toLowerCase();
+  if (errors.some((item) => item.section === 'avatar-remove')) {
+    return { message: 'Your profile photo could not be removed. Please try again.', goToStep: 1 };
+  }
   if (errors.some((item) => item.status === 404) && text.includes("profile")) {
     return {
       message: "Your profile does not exist yet. Please try again to create it.",
@@ -344,70 +347,70 @@ export default function Onboarding() {
   }, [phase]);
 
   const handleEnter = useCallback(async () => {
-  if (isSubmitting.current) return;
-  isSubmitting.current = true;
-  setSubmitting(true);
-  setSubmitError('');
-  setSubmitDetail('');
-
-  try {
-    const result = await profileService.submitOnboardingDraft(draft, { isEdit });
-    const errors = Array.isArray(result?.errors) ? result.errors : [];
-    const critical = errors.filter((item) => CRITICAL_SECTIONS.includes(item.section));
-
-    if (critical.length > 0) {
-      console.error('[Onboarding] Profile save failed:', critical);
-      const { message, goToStep } = describeSubmitError(critical);
-      setSubmitError(message);
-      if (goToStep) {
-        setShowErrors(true);
-        setStep(goToStep);
-        setTimeout(() => {
-          document
-            .querySelector('.ob-step-slot .ob-inline-error, .ob-step-slot .ob-input.invalid')
-            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 120);
-      }
-      return;
-    }
-
-    let status = null;
-    try { status = await authService.getOnboardingStatus(); }
-    catch (e) { console.error('[onboarding] status check failed', e); }
-    console.log('[onboarding] status after submit', status);
-
-    if (status) {
-      const missing = [];
-      if (!status.hasUsername) missing.push('username');
-      if (!status.hasRole) missing.push('role');
-      if (!status.hasInterests) missing.push('interests');
-
-      if (missing.length > 0) {
-        setSubmitError(
-          `Almost there. The server still has no ${missing.join(', ')} for your account. Please add it again.`
-        );
-        setShowErrors(true);
-        setStep(!status.hasUsername || !status.hasRole ? 1 : 2);
-        return;
-      }
-    }
+    if (isSubmitting.current) return;
+    isSubmitting.current = true;
+    setSubmitting(true);
+    setSubmitError('');
+    setSubmitDetail('');
 
     try {
-      window.localStorage.removeItem(DRAFT_KEY);
-      sessionStorage.removeItem('evolv-edit-profile');
-    } catch { /* ignore */ }
+      const result = await profileService.submitOnboardingDraft(draft, { isEdit });
+      const errors = Array.isArray(result?.errors) ? result.errors : [];
+      const critical = errors.filter((item) => CRITICAL_SECTIONS.includes(item.section));
 
-    if (!isEdit) markOnboardingDone();
-    navigate(isEdit ? '/profile' : '/explore-gems');
-    window.dispatchEvent(new Event('navigated'));
-  } catch (err) {
-    console.error('[Onboarding] Unexpected error:', err);
-    setSubmitError('Something went wrong. Please try again.');
-  } finally {
-    isSubmitting.current = false;
-    setSubmitting(false);
-  }
-}, [draft, isEdit]);
+      if (critical.length > 0) {
+        console.error('[Onboarding] Profile save failed:', critical);
+        const { message, goToStep } = describeSubmitError(critical);
+        setSubmitError(message);
+        if (goToStep) {
+          setShowErrors(true);
+          setStep(goToStep);
+          setTimeout(() => {
+            document
+              .querySelector('.ob-step-slot .ob-inline-error, .ob-step-slot .ob-input.invalid')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 120);
+        }
+        return;
+      }
+
+      let status = null;
+      try { status = await authService.getOnboardingStatus(); }
+      catch (e) { console.error('[onboarding] status check failed', e); }
+      console.log('[onboarding] status after submit', status);
+
+      if (status) {
+        const missing = [];
+        if (!status.hasUsername) missing.push('username');
+        if (!status.hasRole) missing.push('role');
+        if (!status.hasInterests) missing.push('interests');
+
+        if (missing.length > 0) {
+          setSubmitError(
+            `Almost there. The server still has no ${missing.join(', ')} for your account. Please add it again.`
+          );
+          setShowErrors(true);
+          setStep(!status.hasUsername || !status.hasRole ? 1 : 2);
+          return;
+        }
+      }
+
+      try {
+        window.localStorage.removeItem(DRAFT_KEY);
+        sessionStorage.removeItem('evolv-edit-profile');
+      } catch { /* ignore */ }
+
+      if (!isEdit) markOnboardingDone();
+      navigate(isEdit ? '/profile' : '/explore-gems');
+      window.dispatchEvent(new Event('navigated'));
+    } catch (err) {
+      console.error('[Onboarding] Unexpected error:', err);
+      setSubmitError('Something went wrong. Please try again.');
+    } finally {
+      isSubmitting.current = false;
+      setSubmitting(false);
+    }
+  }, [draft, isEdit]);
 
   useEffect(() => {
     let cancelled = false;

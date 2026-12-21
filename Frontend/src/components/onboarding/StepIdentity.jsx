@@ -149,7 +149,7 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
 
   const handlePhoto = (e) => {
     const file = e.target.files?.[0];
-    e.target.value = ''; // same photo fari select kari shakay
+    e.target.value = ''; // lets you pick the same photo again
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
@@ -168,13 +168,15 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
         ...d,
         profilePhoto: reader.result,
         profilePhotoFile: file,
+        photoRemoved: false,
       }));
-    reader.readAsDataURL(file);
+    reader.onerror = () => setPhotoError('Could not read this image. Please try another.');
+    reader.readAsDataURL(file); // this was missing
   };
 
   const removePhoto = () => {
     setPhotoError('');
-    setDraft((d) => ({ ...d, profilePhoto: null, profilePhotoFile: null }));
+    setDraft((d) => ({ ...d, profilePhoto: null, profilePhotoFile: null, photoRemoved: true }));
   };
 
   const pickRole = (role) => {

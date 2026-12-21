@@ -301,7 +301,7 @@ const CSS = `
 
 .cp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .cp-item{display:flex;align-items:center;gap:10px}
-.cp-row{display:flex;align-items:center;gap:14px;flex:1;min-width:0;padding:12px 14px;background:#fff;border:1px solid rgba(9,3,15,.08);border-radius:16px;text-align:left;cursor:pointer;font:inherit;transition:border-color .2s}
+.cp-row{display:flex;align-items:center;gap:14px;flex:1;min-width:0;padding:12px 14px;background:#fff;border-radius:16px;text-align:left;cursor:pointer;font:inherit;transition:border-color .2s}
 .cp-row:hover{border-color:rgba(170,69,245,.45)}
 .cp-row:focus-visible{outline:2px solid #aa45f5;outline-offset:2px}
 
