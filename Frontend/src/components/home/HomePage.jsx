@@ -55,11 +55,11 @@ import { profileService } from '../../services/profileService.js';
 import { getProfile } from '../../services/getProfile.js';
 import socketService from '../../services/socketService.js';
 import { useUnreadCounts } from '../../components/hooks/useNotificationCount.jsx';
-import { userSearchService } from '../../services/userSearchService.js';
 import { useInView, useLearningTracker } from '../../components/hooks/useLearningTracker.js';
 import { useConnectionRequestCount } from '../../components/hooks/useConnectionRequestCount.jsx';
 import { navigate } from '../../utils/navigate.js';
 import SeriesExploreButton, { getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
+import GlobalSearch from '../search/GlobalSearch.jsx';
 
 import {
   getPostReactions,
@@ -668,65 +668,6 @@ export function HomeSidebar({ user, activeNav = 'home', isSidebarOpen, setIsSide
 function HomeHeader({ user, profileAvatar, profileName, onOpenSidebar, onOpenRightSidebar, onRefresh, refreshing }) {
   const { bell: pendingCount, messages: messageCount } = useUnreadCounts();
 
-  const [search, setSearch] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchResults, setSearchResults] = useState([]);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [searchError, setSearchError] = useState('');
-  const searchBoxRef = useRef(null);
-
-  // Debounced API call
-  useEffect(() => {
-    const q = search.trim();
-
-    if (q.length < 2) {
-      setSearchResults([]);
-      setSearchLoading(false);
-      setSearchError('');
-      return undefined;
-    }
-
-    let cancelled = false;
-    setSearchLoading(true);
-
-    const timer = setTimeout(async () => {
-      try {
-        const people = await userSearchService.searchUsers(q);
-        if (cancelled) return;
-        setSearchResults(people);
-        setSearchError('');
-      } catch (err) {
-        if (cancelled) return;
-        console.error('[HomeHeader] Search failed:', err);
-        setSearchResults([]);
-        setSearchError('Could not search right now. Please try again.');
-      } finally {
-        if (!cancelled) setSearchLoading(false);
-      }
-    }, 350);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [search]);
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const onDocClick = (e) => {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
-        setSearchOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, []);
-
-  const handleSelectPerson = (person) => {
-    setSearchOpen(false);
-    setSearch('');
-    openUserProfile(person.id);
-  };
 
   return (
     <header className="hp-feed-header" style={{ marginTop: '10px', gap: "10px" }}>
@@ -741,59 +682,8 @@ function HomeHeader({ user, profileAvatar, profileName, onOpenSidebar, onOpenRig
       </button>
 
       {/* Search (desktop) */}
-      <div className="hp-search-wrap hp-header-search" ref={searchBoxRef}>
-        <div className="hp-search-bar">
-          <Search size={16} className="hp-search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            placeholder="Search people..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }}
-            onFocus={() => setSearchOpen(true)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && searchResults.length > 0) {
-                handleSelectPerson(searchResults[0]);
-              }
-              if (e.key === 'Escape') setSearchOpen(false);
-            }}
-            className="hp-search-input"
-            aria-label="Search people"
-            aria-expanded={searchOpen}
-            autoComplete="off"
-          />
-        </div>
-
-        {searchOpen && search.trim().length >= 2 && (
-          <div className="hp-search-dropdown" role="listbox" aria-label="Search results">
-            {searchLoading && <p className="hp-search-status">Searching...</p>}
-
-            {!searchLoading && searchError && (
-              <p className="hp-search-status error">{searchError}</p>
-            )}
-
-            {!searchLoading && !searchError && searchResults.length === 0 && (
-              <p className="hp-search-status">No people found for "{search.trim()}".</p>
-            )}
-
-            {!searchLoading && searchResults.map((person) => (
-              <button
-                key={person.id}
-                type="button"
-                role="option"
-                className="hp-search-result"
-                onClick={() => handleSelectPerson(person)}
-              >
-                <Avatar src={person.avatar} name={person.name} size={34} />
-                <span className="hp-search-result-info">
-                  <span className="hp-search-result-name">{person.name}</span>
-                  <span className="hp-search-result-sub">
-                    {person.username ? `@${person.username}` : person.field}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
+      <div className="hp-search-wrap hp-header-search">
+        <GlobalSearch />
       </div>
 
       <div className="hp-feed-header-right" style={{ display: 'flex', justifyContent: 'end', alignItems: 'center', }}>
