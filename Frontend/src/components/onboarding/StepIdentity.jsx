@@ -5,6 +5,7 @@ import { EASE_SMOOTH } from '../motionVariants';
 import IdentityDetails from './IdentityDetails';
 import { getStep1Errors } from './validation';
 import Avatar from '../shared/Avatar.jsx';
+import PhotoCropModal from './PhotoCropModal';
 import { AGE_RANGES, GENDERS, COUNTRIES, GOAL_MAX, ROLES, ROLE_OTHER, validateUsername } from './onboardingData';
 
 const USERNAME_MIN = 3;
@@ -141,7 +142,7 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
 
   const [touched, setTouched] = useState({});
   const [photoError, setPhotoError] = useState('');
-
+  const [cropSrc, setCropSrc] = useState(null);
   const errors = getStep1Errors(draft);
   const touch = (key) => setTouched((t) => ({ ...t, [key]: true }));
   // Field chhodya pachi (blur) ke Continue dabavya pachi error dekhase
@@ -163,15 +164,13 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
 
     setPhotoError('');
     const reader = new FileReader();
-    reader.onload = () =>
-      setDraft((d) => ({
-        ...d,
-        profilePhoto: reader.result,
-        profilePhotoFile: file,
-        photoRemoved: false,
-      }));
+    reader.onload = () => setCropSrc(reader.result);
     reader.onerror = () => setPhotoError('Could not read this image. Please try another.');
     reader.readAsDataURL(file); // this was missing
+  };
+  const handleCropDone = ({ dataUrl, file }) => {
+    setDraft((d) => ({ ...d, profilePhoto: dataUrl, profilePhotoFile: file, photoRemoved: false }));
+    setCropSrc(null);
   };
 
   const removePhoto = () => {
@@ -228,7 +227,7 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
           <div className="photo-col">
             <button
               type="button"
-              className="photo-circle"
+              className={`photo-circle ${draft.profilePhoto ? 'has-photo' : ''}`}
               onClick={() => inputRef.current?.click()}
               aria-label={draft.profilePhoto ? 'Change profile photo' : 'Add profile photo'}
             >
@@ -454,6 +453,9 @@ export default function StepIdentity({ draft, setDraft, showErrors }) {
           </label>
         </div>
       </div>
+      {cropSrc && (
+        <PhotoCropModal src={cropSrc} onCancel={() => setCropSrc(null)} onDone={handleCropDone} />
+      )}
     </div>
   );
 }

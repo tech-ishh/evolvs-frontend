@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo,} from 'react';
 import { ArrowLeft, Search, Users, CheckCheck } from 'lucide-react';
 import { authService } from '../../services/authService.js';
 import { userProfileService } from '../../services/userProfileService.js';
-import { connectionService } from '../../services/connectionService.js';
 import { navigate as go } from '../../utils/navigate.js';
+import { useConnections } from '../hooks/useConnections.js';
 import '../userProfile/Userprofilepage.css';
 
 function getUserIdFromPath() {
@@ -40,10 +40,8 @@ export default function ConnectionsPage() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
 
-  // { [userId]: { status, connectionId } }  — MY relationship with each person
-  const [statusMap, setStatusMap] = useState({});
-  const busy = useRef(new Set());
-  const [statusReady, setStatusReady] = useState(false);
+  const { statusMap, statusReady, toggle } = useConnections(me);
+  
 
   // Re-read the id if the URL changes while this page is mounted
   useEffect(() => {
@@ -85,64 +83,6 @@ export default function ConnectionsPage() {
     return () => { cancelled = true; };
   }, [userId]);
 
-  // Load MY connection status with everyone
-  const loadStatuses = useCallback(async () => {
-    if (me == null) return;
-    const map = await connectionService.getConnectionMap(me).catch(() => new Map());
-    const obj = {};
-    map.forEach((value, key) => { obj[String(key)] = value; });
-    setStatusMap(obj);
-    setStatusReady(true);
-  }, [me]);
-
-  useEffect(() => { loadStatuses(); }, [loadStatuses]);
-
-  // Connect / Accept / Cancel request / Remove
-  const handleConnect = async (person) => {
-    const key = String(person.id);
-    if (busy.current.has(key)) return;
-    busy.current.add(key);
-
-    const entry = statusMap[key];
-    const status = entry?.status ?? 'none';
-    const patch = (p) =>
-      setStatusMap((prev) => ({ ...prev, [key]: { ...prev[key], ...p } }));
-
-    const findId = async () =>
-      entry?.connectionId ??
-      (await connectionService.getConnectionMap(me)).get(key)?.connectionId;
-
-    try {
-      if (status === 'none') {
-        patch({ status: 'pending' });
-        try {
-          await connectionService.sendConnectionRequest(person.id);
-        } catch (err) {
-          if (err.status !== 409) throw err; // 409 = already exists
-        }
-        await loadStatuses();
-      } else if (status === 'incoming') {
-        const id = await findId();
-        if (id == null) throw new Error('Connection record not found.');
-        patch({ status: 'connected' });
-        await connectionService.acceptConnectionRequest(id);
-      } else {
-        if (status === 'connected' &&
-          !window.confirm(`Remove ${person.name} from your connections?`)) {
-          return;
-        }
-        const id = await findId();
-        if (id == null) throw new Error('Connection record not found.');
-        patch({ status: 'none', connectionId: null });
-        await connectionService.removeConnection(id);
-      }
-    } catch (err) {
-      console.warn('[Connections] action failed, resyncing:', err.message);
-      await loadStatuses().catch(() => { });
-    } finally {
-      busy.current.delete(key);
-    }
-  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -227,7 +167,7 @@ export default function ConnectionsPage() {
                         <button
                           type="button"
                           className={`cp-btn ${config.cls}`}
-                          onClick={() => handleConnect(p)}
+                          onClick={() => toggle(p)} 
                           aria-label={`${config.label} ${p.name}`}
                         >
                           {status === 'connected' && <CheckCheck size={14} aria-hidden="true" />}

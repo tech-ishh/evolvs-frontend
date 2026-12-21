@@ -412,6 +412,16 @@ export default function Onboarding() {
     }
   }, [draft, isEdit]);
 
+  const handleQuickUpdate = () => {
+    const invalidStep = [1, 2, 3].find((s) => !stepValid(s, draft));
+    if (invalidStep) {
+      setStep(invalidStep);
+      setShowErrors(true);
+      return;
+    }
+    handleEnter();
+  };
+
   useEffect(() => {
     let cancelled = false;
     const editing = sessionStorage.getItem('evolv-edit-profile') === '1';
@@ -545,17 +555,24 @@ export default function Onboarding() {
               {submitError && !isComplete && (
                 <span className="ob-inline-error" role="alert">{submitError}</span>
               )}
-              <motion.button
-                type="button"
-                className={`ob-primary-btn ${canContinue ? '' : 'disabled'}`}
-                onClick={goNext}
-                disabled={submitting}
-                whileTap={canContinue ? { scale: 0.98 } : undefined}
-                aria-busy={submitting}
-                aria-disabled={!canContinue || submitting}
-              >
-                Continue →
-              </motion.button>
+              <div className="ob-footer-actions">
+                {isEdit && (
+                  <button type="button" className="ob-back-btn ob-update-btn"
+                    onClick={handleQuickUpdate} disabled={submitting || loadingEdit}>
+                    {submitting ? 'Updating…' : 'Update Profile ✓'}
+                  </button>
+                )}
+                <motion.button
+                  type="button"
+                  className={`ob-primary-btn ${canContinue ? '' : 'disabled'}`}
+                  onClick={goNext}
+                  disabled={submitting}
+                  whileTap={canContinue ? { scale: 0.98 } : undefined}
+                  aria-disabled={!canContinue || submitting}
+                >
+                  Continue →
+                </motion.button>
+              </div>
             </div>
           )}
         </motion.div>
@@ -903,7 +920,7 @@ export default function Onboarding() {
           gap: 6px;
           font-size: 0.73rem;
           font-weight: 600;
-          color: var(--purple, #A943F5);
+          color: #FF0000;
           margin-top: 6px;
         }
         .ob-error-mark { opacity: 0.55; }
@@ -2105,6 +2122,20 @@ export default function Onboarding() {
   user-select: none;
 }
 .pp-avatar .default-avatar { font-size: 0.95rem; }
+
+.photo-col { width: 130px; max-width: 130px; }
+.photo-circle { width: 120px; height: 120px; padding: 0; }
+.photo-circle.has-photo { border: 3px solid #09030F; box-shadow: 3px 3px 0 rgba(9,3,15,0.18); }
+.photo-circle .avatar-img { border-radius: 50%; object-position: center; }
+
+.ob-footer-actions { display: flex; gap: 10px; margin-left: auto; }
+
+@media (max-width: 768px) {
+  .photo-col { align-self: center; }
+  .identity-fields { width: 100%; }
+  .ob-footer-actions { width: 100%; }
+  .ob-footer-actions > button { flex: 1; }
+}
 
       `}</style>
     </main>

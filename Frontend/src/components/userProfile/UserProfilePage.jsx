@@ -3,10 +3,10 @@ import { ArrowLeft, Play, Grid3x3, Film, FileText, GraduationCap, School } from 
 import { authService } from '../../services/authService.js';
 import { profileService } from '../../services/profileService.js';
 import { homePostService } from '../../services/homePostService.js';
-import { connectionService } from '../../services/connectionService.js';
 import { userProfileService, formatGender } from '../../services/userProfileService.js';
 import './Userprofilepage.css';
 import { navigate as go } from '../../utils/navigate.js';
+import { useConnections } from '../hooks/useConnections.js';
 
 function getUserIdFromPath() {
   const parts = window.location.pathname.split('/').filter(Boolean);
@@ -44,14 +44,14 @@ export default function UserProfilePage() {
   const [userId, setUserId] = useState(getUserIdFromPath());
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
-  const [status, setStatus] = useState('none');
-  const [connectionId, setConnectionId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('posts');
   const [orgs, setOrgs] = useState({});
-  const busy = useRef(false);
   const [msgNotice, setMsgNotice] = useState('');
+
+  const { statusMap, statusReady, toggle } = useConnections(me);
+  const status = statusMap[String(userId)]?.status ?? 'none';
 
 
   // Re-read id if hash changes while this page is mounted
@@ -79,10 +79,9 @@ export default function UserProfilePage() {
 
     (async () => {
       try {
-        const [profRes, rawPosts, map, connCount, details, college, school] = await Promise.all([
+        const [profRes, rawPosts, connCount, details, college, school] = await Promise.all([
           userProfileService.getUserProfile(userId).catch(() => null),
           userProfileService.getUserPosts(userId).catch(() => []),
-          connectionService.getConnectionMap(me).catch(() => new Map()),
           userProfileService.getConnectionsCount(userId).catch(() => null),
           userProfileService.getProfileDetails(userId).catch(() => null),
           profileService.getUserCollege(userId).catch(() => null),
@@ -138,11 +137,9 @@ export default function UserProfilePage() {
           curiosity: details?.curiosity ?? [],
           skills: allSkills,
         };
-        const conn = map.get(String(userId));
         setProfile(prof);
         setPosts(userPosts);
-        setStatus(conn?.status ?? 'none');
-        setConnectionId(conn?.connectionId ?? null);
+
         // identity orgs (needs that user's userIdentityId)
         const uid = details?.userIdentityId ?? details?.primaryIdentityId; // ⚠️ see note below
         if (uid != null) {
@@ -164,41 +161,6 @@ export default function UserProfilePage() {
     return () => { cancelled = true; };
   }, [userId, me]);
 
-  const handleConnect = async () => {
-    if (busy.current) return;
-    busy.current = true;
-    const resync = async () => {
-      const map = await connectionService.getConnectionMap(me);
-      const c = map.get(String(userId));
-      setStatus(c?.status ?? 'none');
-      setConnectionId(c?.connectionId ?? null);
-    };
-    try {
-      if (status === 'none') {
-        setStatus('pending');
-        try { await connectionService.sendConnectionRequest(userId); }
-        catch (err) { if (err.status !== 409) throw err; }
-        await resync();
-      } else if (status === 'incoming') {
-        let id = connectionId;
-        if (id == null) id = (await connectionService.getConnectionMap(me)).get(String(userId))?.connectionId;
-        setStatus('connected');
-        await connectionService.acceptConnectionRequest(id);
-      } else {
-        if (status === 'connected' && !window.confirm('Remove this connection?')) return;
-        let id = connectionId;
-        if (id == null) id = (await connectionService.getConnectionMap(me)).get(String(userId))?.connectionId;
-        setStatus('none');
-        setConnectionId(null);
-        await connectionService.removeConnection(id);
-      }
-    } catch (err) {
-      console.warn('[UserProfile] connection action failed:', err.message);
-      await resync().catch(() => { });
-    } finally {
-      busy.current = false;
-    }
-  };
   const handleMessage = () => {
     setMsgNotice('');
 
@@ -336,7 +298,8 @@ export default function UserProfilePage() {
               <button
                 type="button"
                 className={`up-btn ${status === 'none' || status === 'incoming' ? 'primary' : ''}`}
-                onClick={handleConnect}
+                onClick={() => toggle({ id: userId, name: profile.name })}
+                disabled={!statusReady}
               >
                 {CONNECT_LABEL[status]}
               </button>

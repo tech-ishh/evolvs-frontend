@@ -285,32 +285,36 @@ export const connectionService = {
  * status: 'pending' (I sent), 'incoming' (they sent me), 'connected' (accepted)
  * Never throws – returns an empty Map on failure.
  */
-  async getConnectionMap(currentUserId) {
+  async getConnectionMap(currentUserId, { strict = false } = {}) {
     const map = new Map();
+    const toList = (r) =>
+      Array.isArray(r) ? r : r?.data ?? r?.requests ?? r?.connections ?? [];
+
     try {
-      const [sent, received, accepted] = await Promise.all([
-        this.getSentRequests(),
-        this.getReceivedRequests(),
-        this.getMyConnections(),
-      ]);
+      const [sent, received, accepted] = await Promise.all(
+        strict
+          ? [
+            request('/api/connections/requests/sent').then(toList),
+            request('/api/connections/requests/received').then(toList),
+            request('/api/connections').then(toList),
+          ]
+          : [this.getSentRequests(), this.getReceivedRequests(), this.getMyConnections()]
+      );
 
       const add = (list, status) =>
         list.forEach((rec) => {
           if (isDeadStatus(rec?.status)) return;
           const userId = pickOtherUserId(rec, currentUserId);
           if (userId == null) return;
-          map.set(userId, {
-            connectionId: rec.id ?? rec.connectionId ?? null,
-            status,
-          });
+          map.set(userId, { connectionId: rec.id ?? rec.connectionId ?? null, status });
         });
 
-      // Order matters: later entries win, so "connected" overrides the others.
       add(received, 'incoming');
       add(sent, 'pending');
       add(accepted, 'connected');
     } catch (err) {
       console.warn('[connectionService] getConnectionMap failed:', err.message);
+      if (strict) throw err;
     }
     return map;
   },

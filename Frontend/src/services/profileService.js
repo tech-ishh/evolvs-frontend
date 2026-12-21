@@ -48,7 +48,7 @@ const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL ?? "";
 /** Token key matches authService.js exactly. */
 const TOKEN_KEY = "evolv_auth_token";
 const AVATAR_FIELD = "file";
-const AVATAR_DELETE_READY = false; // set to true when DELETE /api/profile/avatar is ready
+const AVATAR_DELETE_READY = true; // set to true when DELETE /api/profile/avatar is ready
 
 /** Read the stored token from whichever storage it was saved in (mirrors authService). */
 const getToken = () =>
@@ -276,7 +276,7 @@ export const profileService = {
               : [];
 
     return {
-      name: profile?.name ?? profile?.username ?? "",
+      name: profile?.name || (profile?.username ?? "").replace(/[^\p{L}]+/gu, " ").trim(),
       username: profile?.username ?? "",
       profilePhoto: profile?.avatarUrl ?? null,
       profilePhotoFile: null,
