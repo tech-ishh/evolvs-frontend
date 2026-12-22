@@ -175,9 +175,8 @@ export default function SkillNetwork({ activeSkill = null }) {
         <circle cx="190" cy="226" r="18" fill="url(#skinTone1)" />
 
         {/* Hairstyle */}
-        <path d="M 172 226 C 172 208 208 208 208 226 C 208 230 205 233 205 235 C 198 230 182 230 175 235 Z" fill="#1E0B38" />
-        <circle cx="190" cy="204" r="11" fill="#1E0B38" />
-        <ellipse cx="190" cy="214" rx="8" ry="3" fill="#A855F7" />
+        <path d="M 172 224 C 170 200, 210 200, 208 224 C 204 216, 196 213, 188 214 C 181 215, 175 219, 172 224 Z" fill="#1E0B38" />
+        <circle cx="190" cy="205" r="9" fill="#1E0B38" />
 
         {/* Face */}
         <ellipse cx="196" cy="226" rx="2" ry="2.2" fill="#2E1065" />
@@ -210,7 +209,6 @@ export default function SkillNetwork({ activeSkill = null }) {
         variants={personVariants}
         initial="hidden"
         animate="visible"
-        filter={activeSkill === 'fitness' ? 'url(#personHighlight)' : undefined}
       >
         <ellipse
           cx="325"
@@ -237,8 +235,7 @@ export default function SkillNetwork({ activeSkill = null }) {
         <rect x="320" y="238" width="10" height="18" rx="4" fill="url(#skinTone2)" />
         <circle cx="325" cy="223" r="18" fill="url(#skinTone2)" />
         <path d="M 310 220 C 310 205 340 205 340 220 C 340 226 338 230 338 230 C 333 223 317 223 312 230 Z" fill="#120424" />
-        <path d="M 310 216 Q 325 208 340 216" stroke="#2E1065" strokeWidth="3" fill="none" />
-
+        <path d="M 307 221 C 305 199, 345 199, 343 221 C 340 213, 333 210, 325 210 C 317 210, 310 214, 307 221 Z" fill="#120424" />
         {/* Face */}
         <ellipse cx="332" cy="223" rx="2" ry="2.2" fill="#0F041C" />
         <path d="M 329 231 Q 334 235 338 232" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
@@ -264,7 +261,6 @@ export default function SkillNetwork({ activeSkill = null }) {
         variants={personVariants}
         initial="hidden"
         animate="visible"
-        filter={activeSkill === 'social' ? 'url(#personHighlight)' : undefined}
       >
         <ellipse
           cx="425"
@@ -291,8 +287,9 @@ export default function SkillNetwork({ activeSkill = null }) {
         {/* Head & Hair */}
         <rect x="420" y="235" width="10" height="18" rx="4" fill="url(#skinTone3)" />
         <circle cx="425" cy="220" r="18" fill="url(#skinTone3)" />
-        <path d="M 408 222 C 408 202 442 202 442 222 C 442 242 445 256 440 262 C 436 244 434 232 425 232 C 416 232 414 244 410 262 C 405 256 408 242 408 222 Z" fill="#230B38" />
-
+        <path d="M 407 218 C 405 194, 445 194, 443 218 C 439 210, 432 207, 425 207 C 418 207, 411 211, 407 218 Z" fill="#230B38" />
+        <path d="M 407 218 C 403 240, 404 256, 411 260 C 414 250, 415 236, 416 224 Z" fill="#230B38" />
+        <path d="M 443 218 C 447 240, 446 256, 439 260 C 436 250, 435 236, 434 224 Z" fill="#230B38" />
         {/* Face */}
         <ellipse cx="431" cy="220" rx="2" ry="2.2" fill="#0F041C" />
         <path d="M 427 228 Q 432 232 436 229" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
@@ -320,7 +317,6 @@ export default function SkillNetwork({ activeSkill = null }) {
         variants={personVariants}
         initial="hidden"
         animate="visible"
-        filter={activeSkill === 'audio' ? 'url(#personHighlight)' : undefined}
       >
         <ellipse
           cx="690"
@@ -350,8 +346,7 @@ export default function SkillNetwork({ activeSkill = null }) {
         {/* Head & Hair */}
         <rect x="685" y="238" width="10" height="18" rx="4" fill="url(#skinTone4)" />
         <circle cx="690" cy="223" r="18" fill="url(#skinTone4)" />
-        <path d="M 674 220 C 674 204 706 204 706 220 C 706 228 702 230 702 230 C 695 224 685 224 678 230 Z" fill="#120424" />
-
+        <path d="M 672 221 C 670 199, 710 199, 708 221 C 705 213, 698 210, 690 210 C 682 210, 675 214, 672 221 Z" fill="#120424" />
         {/* Face */}
         <ellipse cx="682" cy="222" rx="2" ry="2.2" fill="#0F041C" />
         <path d="M 680 230 Q 684 234 688 231" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
@@ -378,7 +373,6 @@ export default function SkillNetwork({ activeSkill = null }) {
         variants={personVariants}
         initial="hidden"
         animate="visible"
-        filter={activeSkill === 'photo' ? 'url(#personHighlight)' : undefined}
       >
         <ellipse
           cx="835"
@@ -405,8 +399,10 @@ export default function SkillNetwork({ activeSkill = null }) {
         {/* Head & Hair */}
         <rect x="830" y="240" width="10" height="18" rx="4" fill="url(#skinTone1)" />
         <circle cx="835" cy="225" r="18" fill="url(#skinTone1)" />
-        <path d="M 818 226 C 818 206 852 206 852 226 C 852 245 848 248 844 248 C 840 232 830 230 822 248 C 818 248 818 245 818 226 Z" fill="#1E0B38" />
-
+        <path d="M 817 223 C 815 199, 855 199, 853 223 C 849 215, 842 212, 835 212 C 828 212, 821 216, 817 223 Z" fill="#1E0B38" />
+        <path d="M 817 223 C 814 236, 816 246, 822 248 C 824 240, 824 232, 824 224 Z" fill="#1E0B38" />
+        <path d="M 853 223 C 856 236, 854 246, 848 248 C 846 240, 846 232, 846 224 Z" fill="#1E0B38" />
+        
         {/* Face */}
         <ellipse cx="828" cy="225" rx="2" ry="2.2" fill="#0F041C" />
         <path d="M 825 233 Q 829 237 833 234" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
