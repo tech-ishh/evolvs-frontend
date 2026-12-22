@@ -170,17 +170,21 @@ export default function SkillNetwork({ activeSkill = null }) {
         <path d="M 174 255 L 187 298 L 174 340" stroke="#7E22CE" strokeWidth="1.4" fill="none" />
         <path d="M 206 255 L 193 298 L 206 340" stroke="#7E22CE" strokeWidth="1.4" fill="none" />
 
+        {/* Back hair + bun (head ni pachal) */}
+        <circle cx="190" cy="204" r="9" fill="#1E0B38" />
+        <ellipse cx="190" cy="226" rx="20" ry="19" fill="#1E0B38" />
+
         {/* Neck & Head */}
         <rect x="185" y="240" width="10" height="18" rx="4" fill="url(#skinTone1)" />
         <circle cx="190" cy="226" r="18" fill="url(#skinTone1)" />
 
-        {/* Hairstyle */}
-        <path d="M 172 224 C 170 200, 210 200, 208 224 C 204 216, 196 213, 188 214 C 181 215, 175 219, 172 224 Z" fill="#1E0B38" />
-        <circle cx="190" cy="205" r="9" fill="#1E0B38" />
+        {/* Front hair (fringe) */}
+        <path d="M 170 228 C 166 198, 214 198, 210 228 C 207 218, 199 212, 190 212 C 181 212, 173 218, 170 228 Z" fill="#1E0B38" />
 
         {/* Face */}
-        <ellipse cx="196" cy="226" rx="2" ry="2.2" fill="#2E1065" />
-        <path d="M 194 233 Q 198 237 202 234" stroke="#2E1065" strokeWidth="1.2" strokeLinecap="round" fill="none" />
+        <circle cx="184" cy="227" r="1.8" fill="#2E1065" />
+        <circle cx="196" cy="227" r="1.8" fill="#2E1065" />
+        <path d="M 185 234 Q 190 238 195 234" stroke="#2E1065" strokeWidth="1.3" strokeLinecap="round" fill="none" />
 
         {/* Arm & Palette */}
         <path d="M 166 270 Q 152 300 162 322" stroke="url(#blazerLavGrad)" strokeWidth="10" strokeLinecap="round" fill="none" />
@@ -231,15 +235,21 @@ export default function SkillNetwork({ activeSkill = null }) {
         <line x1="325" y1="262" x2="325" y2="368" stroke="#FFFFFF" strokeWidth="1.5" strokeOpacity="0.8" />
         <path d="M 300 265 Q 325 272 350 265" stroke="#9333EA" strokeWidth="2.5" fill="none" />
 
-        {/* Head & Hair */}
+        {/* Ears */}
+        <circle cx="307.5" cy="225" r="3.5" fill="url(#skinTone2)" />
+        <circle cx="342.5" cy="225" r="3.5" fill="url(#skinTone2)" />
+
+        {/* Neck & Head */}
         <rect x="320" y="238" width="10" height="18" rx="4" fill="url(#skinTone2)" />
         <circle cx="325" cy="223" r="18" fill="url(#skinTone2)" />
-        <path d="M 310 220 C 310 205 340 205 340 220 C 340 226 338 230 338 230 C 333 223 317 223 312 230 Z" fill="#120424" />
-        <path d="M 307 221 C 305 199, 345 199, 343 221 C 340 213, 333 210, 325 210 C 317 210, 310 214, 307 221 Z" fill="#120424" />
-        {/* Face */}
-        <ellipse cx="332" cy="223" rx="2" ry="2.2" fill="#0F041C" />
-        <path d="M 329 231 Q 334 235 338 232" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
 
+        {/* Short hair */}
+        <path d="M 306 224 C 303 196, 347 196, 344 224 C 342 214, 336 209, 325 209 C 314 209, 308 214, 306 224 Z" fill="#120424" />
+
+        {/* Face */}
+        <circle cx="319" cy="224" r="1.8" fill="#0F041C" />
+        <circle cx="331" cy="224" r="1.8" fill="#0F041C" />
+        <path d="M 320 231 Q 325 235 330 231" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
         {/* Arm & Yoga Mat */}
         <path d="M 302 268 Q 288 295 292 328" stroke="url(#darkClothGrad)" strokeWidth="11" strokeLinecap="round" fill="none" />
         <g transform="translate(280, 310) rotate(-15)">
@@ -284,15 +294,24 @@ export default function SkillNetwork({ activeSkill = null }) {
         <path d="M 410 250 L 423 292 L 410 335" stroke="#C084FC" strokeWidth="1.3" fill="none" />
         <path d="M 440 250 L 427 292 L 440 335" stroke="#C084FC" strokeWidth="1.3" fill="none" />
 
-        {/* Head & Hair */}
+        {/* Back hair */}
+        <ellipse cx="425" cy="220" rx="20" ry="19" fill="#230B38" />
+
+        {/* Neck & Head */}
         <rect x="420" y="235" width="10" height="18" rx="4" fill="url(#skinTone3)" />
         <circle cx="425" cy="220" r="18" fill="url(#skinTone3)" />
-        <path d="M 407 218 C 405 194, 445 194, 443 218 C 439 210, 432 207, 425 207 C 418 207, 411 211, 407 218 Z" fill="#230B38" />
-        <path d="M 407 218 C 403 240, 404 256, 411 260 C 414 250, 415 236, 416 224 Z" fill="#230B38" />
-        <path d="M 443 218 C 447 240, 446 256, 439 260 C 436 250, 435 236, 434 224 Z" fill="#230B38" />
+
+        {/* Long side hair */}
+        <path d="M 406 220 C 402 240, 403 254, 410 258 C 414 250, 415 238, 414 224 Z" fill="#230B38" />
+        <path d="M 444 220 C 448 240, 447 254, 440 258 C 436 250, 435 238, 436 224 Z" fill="#230B38" />
+
+        {/* Front hair (center part) */}
+        <path d="M 405 222 C 402 194, 448 194, 445 222 C 443 212, 436 207, 427 205 C 421 209, 413 212, 405 222 Z" fill="#230B38" />
+
         {/* Face */}
-        <ellipse cx="431" cy="220" rx="2" ry="2.2" fill="#0F041C" />
-        <path d="M 427 228 Q 432 232 436 229" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
+        <circle cx="419" cy="221" r="1.8" fill="#0F041C" />
+        <circle cx="431" cy="221" r="1.8" fill="#0F041C" />
+        <path d="M 420 228 Q 425 232 430 228" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
 
         {/* Arm & Notebook */}
         <path d="M 404 266 Q 390 295 398 322" stroke="url(#blazerPurpleGrad)" strokeWidth="10" strokeLinecap="round" fill="none" />
@@ -343,13 +362,20 @@ export default function SkillNetwork({ activeSkill = null }) {
         <ellipse cx="675" cy="254" rx="5" ry="8" fill="#7C3AED" stroke="#FFFFFF" strokeWidth="1" />
         <ellipse cx="705" cy="254" rx="5" ry="8" fill="#7C3AED" stroke="#FFFFFF" strokeWidth="1" />
 
-        {/* Head & Hair */}
+        {/* Back hair */}
+        <ellipse cx="690" cy="220" rx="20" ry="19" fill="#120424" />
+
+        {/* Neck & Head */}
         <rect x="685" y="238" width="10" height="18" rx="4" fill="url(#skinTone4)" />
         <circle cx="690" cy="223" r="18" fill="url(#skinTone4)" />
-        <path d="M 672 221 C 670 199, 710 199, 708 221 C 705 213, 698 210, 690 210 C 682 210, 675 214, 672 221 Z" fill="#120424" />
+
+        {/* Front hair */}
+        <path d="M 671 223 C 668 195, 712 195, 709 223 C 707 214, 700 209, 690 209 C 680 209, 673 214, 671 223 Z" fill="#120424" />
+
         {/* Face */}
-        <ellipse cx="682" cy="222" rx="2" ry="2.2" fill="#0F041C" />
-        <path d="M 680 230 Q 684 234 688 231" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
+        <circle cx="684" cy="224" r="1.8" fill="#0F041C" />
+        <circle cx="696" cy="224" r="1.8" fill="#0F041C" />
+        <path d="M 685 231 Q 690 235 695 231" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
 
         {/* Arm & Mic */}
         <path d="M 668 268 Q 652 292 642 308" stroke="url(#blazerLavGrad)" strokeWidth="10" strokeLinecap="round" fill="none" />
@@ -396,16 +422,24 @@ export default function SkillNetwork({ activeSkill = null }) {
         <path d="M 820 255 L 832 295 L 820 345" stroke="#7E22CE" strokeWidth="1.3" fill="none" />
         <path d="M 850 255 L 838 295 L 850 345" stroke="#7E22CE" strokeWidth="1.3" fill="none" />
 
-        {/* Head & Hair */}
+        {/* Back hair */}
+        <ellipse cx="835" cy="225" rx="20" ry="19" fill="#1E0B38" />
+
+        {/* Neck & Head */}
         <rect x="830" y="240" width="10" height="18" rx="4" fill="url(#skinTone1)" />
         <circle cx="835" cy="225" r="18" fill="url(#skinTone1)" />
-        <path d="M 817 223 C 815 199, 855 199, 853 223 C 849 215, 842 212, 835 212 C 828 212, 821 216, 817 223 Z" fill="#1E0B38" />
-        <path d="M 817 223 C 814 236, 816 246, 822 248 C 824 240, 824 232, 824 224 Z" fill="#1E0B38" />
-        <path d="M 853 223 C 856 236, 854 246, 848 248 C 846 240, 846 232, 846 224 Z" fill="#1E0B38" />
-        
+
+        {/* Bob side hair */}
+        <path d="M 815 227 C 811 240, 813 250, 820 252 C 823 244, 823 234, 822 226 Z" fill="#1E0B38" />
+        <path d="M 855 227 C 859 240, 857 250, 850 252 C 847 244, 847 234, 848 226 Z" fill="#1E0B38" />
+
+        {/* Front hair */}
+        <path d="M 815 227 C 812 198, 858 198, 855 227 C 853 217, 846 212, 835 212 C 824 212, 817 217, 815 227 Z" fill="#1E0B38" />
+
         {/* Face */}
-        <ellipse cx="828" cy="225" rx="2" ry="2.2" fill="#0F041C" />
-        <path d="M 825 233 Q 829 237 833 234" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
+        <circle cx="829" cy="226" r="1.8" fill="#0F041C" />
+        <circle cx="841" cy="226" r="1.8" fill="#0F041C" />
+        <path d="M 830 233 Q 835 237 840 233" stroke="#0F041C" strokeWidth="1.3" strokeLinecap="round" fill="none" />
 
         {/* Camera Strap & Arms */}
         <path d="M 820 270 Q 835 315 822 345" stroke="#4C1D95" strokeWidth="3" fill="none" />
