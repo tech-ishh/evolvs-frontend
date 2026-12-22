@@ -217,9 +217,10 @@ function AppRoutes() {
     return <ProfilePage />;
   }
 
-  if (route === '/reels' || route === '/image') {
+  if (route === '/shortVideo' || route === '/image') {
     return <ReelsPage />;
   }
+  
   if (route === '/notifications') {
     return <NotificationsPage />;
   }

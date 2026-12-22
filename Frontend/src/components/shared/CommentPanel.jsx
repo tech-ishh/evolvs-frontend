@@ -9,8 +9,8 @@
  *   onCountSync   {(postId, total) => void}   – preferred (exact total)
  */
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { X, MoreVertical, Pencil, Trash2, CornerDownRight, ChevronDown, ChevronUp } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { homePostService } from '../../services/homePostService.js';
 import { profileService } from '../../services/profileService.js';
 
@@ -75,9 +75,6 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
   const [menu, setMenu] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-  // ── Reply state ──
-  const [replyTo, setReplyTo] = useState(null);            // { rootId, name }
-  const [expanded, setExpanded] = useState(() => new Set()); // root ids whose replies are open
 
   const [authors, setAuthors] = useState({});
   const pendingSubmit = useRef(false);
@@ -96,7 +93,7 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
 
     homePostService.getComments(postId).then((data) => {
       if (cancelled) return;
-       const list = flattenComments(Array.isArray(data) ? data : []);
+      const list = flattenComments(Array.isArray(data) ? data : []);
       setComments(list);
       setLoading(false);
       onCountSync?.(postId, list.length);
@@ -138,63 +135,11 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
     if (!loading && textareaRef.current) textareaRef.current.focus();
   }, [loading]);
 
-  // Escape: menu -> reply mode -> panel
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key !== 'Escape') return;
-      if (menu) setMenu(null);
-      else if (replyTo) setReplyTo(null);
-      else onClose?.();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose, menu, replyTo]);
 
   const authorOf = (comment) =>
     authorFromComment(comment) ||
     authors[String(comment.userId)] ||
     { name: `User ${comment.userId}`, avatar: '' };
-
-  // ── Group: roots + replies ──
-  const { roots, repliesByParent } = useMemo(() => {
-    const ids = new Set(comments.map((c) => String(c.id)));
-    const map = new Map();
-    const rootList = [];
-
-    comments.forEach((c) => {
-      const pid = getParentId(c);
-      // reply only if its parent exists in this list, otherwise show as normal comment
-      if (pid != null && ids.has(String(pid))) {
-        const key = String(pid);
-        if (!map.has(key)) map.set(key, []);
-        map.get(key).push(c);
-      } else {
-        rootList.push(c);
-      }
-    });
-
-    return { roots: rootList, repliesByParent: map };
-  }, [comments]);
-
-  // ── Reply ──
-  const startReply = (comment, isReply) => {
-    const name = authorOf(comment).name;
-    const rootId = isReply ? getParentId(comment) : comment.id;
-    setMenu(null);
-    setEditingId(null);
-    setReplyTo({ rootId, name });
-    setExpanded((prev) => new Set(prev).add(String(rootId)));
-    setTimeout(() => textareaRef.current?.focus(), 0);
-  };
-
-  const toggleReplies = (rootId) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      const key = String(rootId);
-      next.has(key) ? next.delete(key) : next.add(key);
-      return next;
-    });
-  };
 
   // ── Create (comment or reply) ──
   const handleSubmit = async () => {
@@ -204,22 +149,16 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
     setSubmitting(true);
     setSubmitError('');
 
-    const parentId = replyTo?.rootId ?? null;
-    const finalText = replyTo ? `@${replyTo.name} ${text}` : text;
-
     try {
-      const result = await homePostService.createComment(postId, finalText, parentId);
+      const result = await homePostService.createComment(postId, text);
       const created = result?.data ?? result;
       if (created?.id) {
-        const withParent = { ...created, parentId: getParentId(created) ?? parentId };
         const exists = comments.some((c) => String(c.id) === String(created.id));
         const next = exists ? comments : [...comments, created];
         setComments(next);
         reportCount(1, next.length);
-        if (parentId != null) setExpanded((prev) => new Set(prev).add(String(parentId)));
       }
       setNewText('');
-      setReplyTo(null);
     } catch (err) {
       console.error('[CommentPanel] createComment failed:', err.message);
       setSubmitError(err.message || 'Failed to post comment. Please try again.');
@@ -276,7 +215,6 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
         String(getParentId(c)) !== String(commentId)
     );
     setComments(next);
-    if (replyTo && String(replyTo.rootId) === String(commentId)) setReplyTo(null);
     reportCount(next.length - snapshot.length, next.length);
 
     try {
@@ -307,19 +245,19 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
   const menuComment = menu ? comments.find((c) => c.id === menu.id) : null;
 
   // ── One comment row (used for roots and replies) ──
-  const renderComment = (comment, isReply = false) => {
+  const renderComment = (comment) => {
     const isOwn = currentUserId != null && String(comment.userId) === String(currentUserId);
     const isEditing = editingId === comment.id;
     const isConfirming = confirmDeleteId === comment.id;
     const author = authorOf(comment);
-    const avatarSize = isReply ? 24 : 30;
+    const avatarSize = 30;
     const indent = avatarSize + 8;
 
     return (
       <div
         key={comment.id}
         style={{
-          padding: isReply ? '8px 0' : '10px 0',
+          padding: '10px 0',
           display: 'flex', flexDirection: 'column', gap: 4,
         }}
       >
@@ -330,7 +268,7 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
               width: avatarSize, height: avatarSize, borderRadius: '50%', overflow: 'hidden',
               background: '#e8d5ff', display: 'flex',
               alignItems: 'center', justifyContent: 'center',
-              fontSize: isReply ? 10 : 12, fontWeight: 700, color: '#7c3aed', flexShrink: 0,
+              fontSize: 12, fontWeight: 700, color: '#7c3aed', flexShrink: 0,
             }}
           >
             {author.avatar ? (
@@ -412,17 +350,12 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
             <p style={{ margin: `2px 0 0 ${indent}px`, fontSize: 14, color: '#2d1b4e', lineHeight: 1.5, wordBreak: 'break-word' }}>
               {renderContent(comment.content)}
             </p>
-            <div style={{ marginLeft: indent }}>
-              <button type="button" className="cp-reply-btn" onClick={() => startReply(comment, isReply)}>
-                <CornerDownRight size={12} aria-hidden="true" /> Reply
-              </button>
-            </div>
           </>
         )}
 
         {isConfirming && (
           <div className="cp-confirm" style={{ marginLeft: indent }} role="alertdialog" aria-label="Confirm delete">
-            <p>{isReply ? 'Delete this reply?' : 'Delete this comment and its replies?'}</p>
+            <p>Delete this comment?</p>
             <div className="cp-confirm-actions">
               <button type="button" className="cp-btn-cancel" onClick={() => setConfirmDeleteId(null)}>Cancel</button>
               <button type="button" className="cp-btn-delete" onClick={() => handleDelete(comment.id)}>Delete</button>
@@ -458,10 +391,6 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
         .cp-btn-cancel { background:#fff; color:#5b4d6e; border-color:#e5e1eb !important; }
         .cp-btn-delete { background:#ef476f; color:#fff; }
 
-        .cp-reply-btn { display:inline-flex; align-items:center; gap:4px; background:none; border:none;
-          padding:2px 0; font-size:12px; font-weight:600; color:#8b7aa3; cursor:pointer;
-          transition: color .15s; }
-        .cp-reply-btn:hover { color:#7c3aed; }
         .cp-toggle-replies { display:inline-flex; align-items:center; gap:6px; background:none; border:none;
           padding:4px 0; font-size:12px; font-weight:600; color:#7c3aed; cursor:pointer; }
         .cp-toggle-replies:hover { text-decoration:underline; }
@@ -537,38 +466,11 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
               No comments yet. Be the first!
             </p>
           ) : (
-            roots.map((root) => {
-              const replies = repliesByParent.get(String(root.id)) || [];
-              const open = expanded.has(String(root.id));
-
-              return (
-                <div key={root.id} style={{ borderBottom: '1px solid rgba(9,3,15,0.06)', paddingBottom: replies.length ? 4 : 0 }}>
-                  {renderComment(root, false)}
-
-                  {replies.length > 0 && (
-                    <div style={{ marginLeft: 38 }}>
-                      <button
-                        type="button"
-                        className="cp-toggle-replies"
-                        onClick={() => toggleReplies(root.id)}
-                        aria-expanded={open}
-                      >
-                        {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        {open
-                          ? 'Hide replies'
-                          : `View ${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}`}
-                      </button>
-                    </div>
-                  )}
-
-                  {open && replies.length > 0 && (
-                    <div className="cp-replies" style={{ marginLeft: 15 }}>
-                      {replies.map((r) => renderComment(r, true))}
-                    </div>
-                  )}
-                </div>
-              );
-            })
+            comments.map((c) => (
+              <div key={c.id} style={{ borderBottom: '1px solid rgba(9,3,15,0.06)' }}>
+                {renderComment(c)}
+              </div>
+            ))
           )}
           {deleteError && (
             <p role="alert" style={{ color: '#dc2626', fontSize: 13, marginTop: 8 }}>{deleteError}</p>
@@ -577,20 +479,11 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
 
         {/* New comment / reply input */}
         <div style={{ padding: '12px 20px', borderTop: '1px solid rgba(9,3,15,0.08)', flexShrink: 0 }}>
-          {replyTo && (
-            <div className="cp-replying" role="status">
-              <span>Replying to <strong>@{replyTo.name}</strong></span>
-              <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
-                <X size={14} />
-              </button>
-            </div>
-          )}
 
           <textarea
             ref={textareaRef}
             value={newText}
             onChange={(e) => setNewText(e.target.value)}
-            placeholder={replyTo ? `Reply to @${replyTo.name}...` : 'Write a comment...'}
             rows={2}
             maxLength={1000}
             style={{
@@ -603,7 +496,7 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(); }
             }}
-            aria-label={replyTo ? 'Write a reply' : 'New comment'}
+            
           />
           {submitError && (
             <p role="alert" style={{ color: '#dc2626', fontSize: 12, margin: '4px 0 6px' }}>{submitError}</p>
@@ -619,7 +512,7 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
                 opacity: (!newText.trim() || submitting) ? 0.55 : 1,
               }}
             >
-              {submitting ? 'Posting...' : replyTo ? 'Reply' : 'Post'}
+              {submitting ? 'Posting...' : 'Post'}
             </button>
           </div>
         </div>

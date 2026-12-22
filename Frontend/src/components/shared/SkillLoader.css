@@ -1,4 +1,5 @@
-    .sl {
+
+.sl {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -6,30 +7,71 @@
   gap: 10px;
   padding: 24px 12px;
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
-.sl-sm { padding: 12px; gap: 6px; }
+
+.sl-sm {
+  padding: 12px;
+  gap: 6px;
+}
+
 .sl-full {
   position: fixed;
   inset: 0;
   z-index: 3000;
   background: #fff;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
-.sl-row { display: flex; align-items: center; gap: 10px; }
-.sl-sm .sl-row { gap: 6px; }
+.sl-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+}
+
+.sl-sm .sl-row {
+  gap: 6px;
+}
 
 .sl-icon {
   display: grid;
   place-items: center;
+  flex: 0 1 38px;
   width: 38px;
   height: 38px;
+  min-width: 0;
+  aspect-ratio: 1;
   border-radius: 50%;
   background: rgba(170, 69, 245, 0.08);
   color: #c4b0f7;
   transition: transform 250ms ease, background 250ms ease, color 250ms ease;
 }
-.sl-sm .sl-icon { width: 28px; height: 28px; }
-.sl-lg .sl-icon { width: 52px; height: 52px; }
+
+.sl-icon svg {
+  max-width: 70%;
+  max-height: 70%;
+}
+
+.sl-sm .sl-icon {
+  flex-basis: 28px;
+  width: 28px;
+  height: 28px;
+}
+
+.sl-lg .sl-icon {
+  flex-basis: 52px;
+  width: 52px;
+  height: 52px;
+}
 
 .sl-icon.on {
   transform: translateY(-6px) scale(1.15);
@@ -38,9 +80,60 @@
   box-shadow: 0 6px 14px rgba(170, 69, 245, 0.35);
 }
 
-.sl-label { margin: 0; font-size: 13px; font-weight: 600; color: #8b7aa3; }
+.sl-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #8b7aa3;
+  text-align: center;
+}
+
+/* Mobile responsive */
+@media (max-width: 480px) {
+  .sl {
+    padding: 20px 10px;
+    gap: 12px;
+  }
+
+  .sl-row {
+    gap: clamp(3px, 2vw, 7px);
+    max-width: 100%;
+  }
+
+  .sl-icon,
+  .sl-lg .sl-icon {
+    flex: 0 1 clamp(32px, 11vw, 42px);
+    width: clamp(32px, 11vw, 42px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .sl-sm .sl-icon {
+    flex-basis: 26px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .sl-icon.on {
+    transform: translateY(-4px) scale(1.08);
+  }
+
+  .sl-label {
+    font-size: 12px;
+  }
+
+  .sl-full {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .sl-icon { transition: none; }
-  .sl-icon.on { transform: none; }
+  .sl-icon {
+    transition: none;
+  }
+
+  .sl-icon.on {
+    transform: none;
+  }
 }
