@@ -13,7 +13,7 @@ import { navigate } from '../../utils/navigate.js';
 import { CURIOSITY_DOMAINS } from '../onboarding/onboardingData.js';
 import { homePostService } from '../../services/homePostService.js';
 import { X } from "lucide-react";
-import { connectionService } from '../../services/connectionService.js';
+import { useConnections } from '../hooks/useConnections.js';
 import { authService } from '../../services/authService.js';
 import GlobalSearch from '../search/GlobalSearch.jsx';
 import SkillLoader from '../shared/SkillLoader.jsx';
@@ -281,9 +281,10 @@ export default function DiscoverPage() {
   const [allSkills, setAllSkills] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // userId(string) -> { status: 'none'|'pending'|'incoming'|'connected', connectionId }
-  const [connMap, setConnMap] = useState(() => new Map());
-  const pendingConnect = useRef(new Set()); const postsRef = useRef(null);
+  const me = authService.getCurrentUser();
+  const myId = me?.id ?? me?.userId ?? me?._id ?? null;
+  const { statusMap, statusReady, toggle } = useConnections(myId);
+  const postsRef = useRef(null);
 
   // connections explore
   const [connMode, setConnMode] = useState(false);
@@ -630,83 +631,10 @@ export default function DiscoverPage() {
     loadSkillPosts(name, null);
   };
 
-  const handleConnect = async (userId) => {
-    const key = String(userId);
-    if (pendingConnect.current.has(key)) return;
-    pendingConnect.current.add(key);
-
-    const me = authService.getCurrentUser();
-    const myId = me?.id ?? me?.userId ?? me?._id ?? null;
-
-    const current = connMap.get(key) ?? { status: 'none', connectionId: null };
-    const setEntry = (entry) =>
-      setConnMap((prev) => {
-        const next = new Map(prev);
-        if (entry) next.set(key, entry); else next.delete(key);
-        return next;
-      });
-
-    // Re-read the server state (used when we are missing a connectionId)
-    const syncFromServer = async () => {
-      const map = await connectionService.getConnectionMap(myId);
-      setConnMap(map);
-      return map.get(key);
-    };
-
-    try {
-      if (current.status === 'none') {
-        // Send request
-        setEntry({ status: 'pending', connectionId: null });
-        try {
-          const res = await connectionService.sendConnectionRequest(userId);
-          const newId = res?.data?.id ?? res?.id ?? res?.connectionId ?? null;
-          if (newId != null) setEntry({ status: 'pending', connectionId: newId });
-          else await syncFromServer();
-        } catch (err) {
-          if (err.status === 409) { await syncFromServer(); return; }
-          throw err;
-        }
-
-      } else if (current.status === 'incoming') {
-        // Accept their request
-        let id = current.connectionId;
-        if (id == null) id = (await syncFromServer())?.connectionId;
-        if (id == null) throw new Error('Connection record not found.');
-        setEntry({ status: 'connected', connectionId: id });
-        await connectionService.acceptConnectionRequest(id);
-
-      } else {
-        // Cancel pending request / remove connection
-        if (current.status === 'connected' &&
-          !window.confirm('Remove this person from your connections?')) {
-          return;
-        }
-        let id = current.connectionId;
-        if (id == null) id = (await syncFromServer())?.connectionId;
-        if (id == null) throw new Error('Connection record not found.');
-        setEntry(null);
-        await connectionService.removeConnection(id);
-      }
-    } catch (err) {
-      console.warn('[Discover] Connection action failed, rolling back:', err.message);
-      setEntry(current.status === 'none' ? null : current);
-    } finally {
-      pendingConnect.current.delete(key);
-    }
-  };
 
   const prevSlide = () => setSlide((s) => (s - 1 + SLIDES.length) % SLIDES.length);
   const nextSlide = () => setSlide((s) => (s + 1) % SLIDES.length);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const me = authService.getCurrentUser();
-      const myId = me?.id ?? me?.userId ?? me?._id ?? null;
-      const map = await connectionService.getConnectionMap(myId);
-      if (!cancelled) setConnMap(map);
-    })();
-    return () => { cancelled = true; };
-  }, []);
+
 
   return (
     <div className="dx-layout">
@@ -1221,37 +1149,28 @@ export default function DiscoverPage() {
                     </span>
                   </div>
 
-                  <div className="dx-person-actions">
-                    <button
-                      type="button"
-                      className="dx-view-profile"
-                      onClick={() => openUserProfile(p.id)}
-                    >
-                      View Profile
-                    </button>
+                  {(() => {
+                    const status = statusMap[String(p.id)]?.status ?? 'none';
+                    const config = {
+                      none: { label: 'Connect', cls: '', aria: `Connect with ${p.name}` },
+                      pending: { label: 'Requested', cls: 'on', aria: `Cancel request to ${p.name}` },
+                      incoming: { label: 'Accept', cls: '', aria: `Accept request from ${p.name}` },
+                      connected: { label: 'Connected', cls: 'on', aria: `Disconnect from ${p.name}` },
+                    }[status];
 
-                    {(() => {
-                      const status = connMap.get(String(p.id))?.status ?? 'none';
-                      const config = {
-                        none: { label: 'Connect', cls: '', aria: `Connect with ${p.name}` },
-                        pending: { label: 'Requested', cls: 'on', aria: `Cancel request to ${p.name}` },
-                        incoming: { label: 'Accept', cls: '', aria: `Accept request from ${p.name}` },
-                        connected: { label: 'Connected', cls: 'on', aria: `Disconnect from ${p.name}` },
-                      }[status];
-
-                      return (
-                        <button
-                          type="button"
-                          className={`dx-follow ${config.cls}`}
-                          onClick={() => handleConnect(p.id)}
-                          aria-label={config.aria}
-                        >
-                          {status === 'connected' && <CheckCheck size={14} aria-hidden="true" />}
-                          {config.label}
-                        </button>
-                      );
-                    })()}
-                  </div>
+                    return (
+                      <button
+                        type="button"
+                        className={`dx-follow ${config.cls}`}
+                        onClick={() => toggle(p)}
+                        disabled={!statusReady}
+                        aria-label={config.aria}
+                      >
+                        {status === 'connected' && <CheckCheck size={14} aria-hidden="true" />}
+                        {config.label}
+                      </button>
+                    );
+                  })()}
                 </div>
               ))}
             </div>

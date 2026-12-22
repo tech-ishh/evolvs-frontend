@@ -13,8 +13,9 @@ import { takeListPosts, clearListPosts } from '../../utils/listPosts.js';
 import { enrichCreators } from '../../services/discoverService.js';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import { attachReactionData, getPostLearned } from '../../services/reactionTotals.js';
-import { seriesService } from '../../services/seriesService.js';
 import SkillLoader from '../shared/SkillLoader.jsx';
+import { usePostReactions } from '../hooks/usePostReactions.js';
+import ConnectButton from '../shared/ConnectButton.jsx';
 import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 import "../reels/ReelPage.css";
 
@@ -133,7 +134,10 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
     creator.name || creator.username || (creator.id ? `User ${creator.id}` : 'EVOLV member');
   const initial = displayName[0].toUpperCase();
   const backdropSrc = video ? post.media.poster : post.media.src;
-  const seriesInfo = getPostSeriesInfo(post);
+  const me = authService.getCurrentUser();
+  const myId = me?.id ?? me?.userId ?? me?._id;
+  const isOwn = String(creator.id) === String(myId);
+  const seriesInfo = getPostSeriesInfo(post);   // aa add karo
 
   return (
     <section className="rl-item" ref={itemRef} data-post-id={post.id}>
@@ -206,28 +210,35 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
               {post.tags.slice(0, 3).map((t) => <span key={t}>{t}</span>)}
             </div>
           )}
-          <div
-            className="rl-creator"
-            role={creator.id != null ? 'button' : undefined}
-            tabIndex={creator.id != null ? 0 : undefined}
-            style={creator.id != null ? { cursor: 'pointer' } : undefined}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (creator.id != null) onOpenProfile(creator.id);
-            }} onKeyDown={(e) => {
-              if (e.key === 'Enter' && creator.id != null) onOpenProfile(creator.id);
-            }}
-            aria-label={`Open ${displayName}'s profile`}
-          >
-            {creator.avatar ? (
-              <img src={creator.avatar} alt={displayName} className="rl-avatar" />
-            ) : (
-              <span className="rl-avatar rl-avatar-fallback">{initial}</span>
-            )}
-            <div className="rl-creator-info">
-              <strong>{displayName}</strong>
-              <span>{post.timestamp}</span>
+          <div className="rl-creator-row">
+            <div
+              className="rl-creator"
+              role={creator.id != null ? 'button' : undefined}
+              tabIndex={creator.id != null ? 0 : undefined}
+              style={creator.id != null ? { cursor: 'pointer' } : undefined}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (creator.id != null) onOpenProfile(creator.id);
+              }} onKeyDown={(e) => {
+                if (e.key === 'Enter' && creator.id != null) onOpenProfile(creator.id);
+              }}
+              aria-label={`Open ${displayName}'s profile`}
+            >
+              {creator.avatar ? (
+                <img src={creator.avatar} alt={displayName} className="rl-avatar" />
+              ) : (
+                <span className="rl-avatar rl-avatar-fallback">{initial}</span>
+              )}
+              <div className="rl-creator-info">
+                <strong>{displayName}</strong>
+                <span>{post.timestamp}</span>
+              </div>
             </div>
+            {creator.id != null && !isOwn && (
+              <div className="rl-connect">
+                <ConnectButton userId={creator.id} name={displayName} />
+              </div>
+            )}
           </div>
           {post.caption && <p className="rl-caption">{post.caption}</p>}
         </div>
@@ -306,7 +317,6 @@ export default function ReelsPage() {
   const [muted, setMuted] = useState(true);
   const [commentPostId, setCommentPostId] = useState(null);
   const feedRef = useRef(null);
-  const pending = useRef(new Set());
   const postsRef = useRef([]);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -474,54 +484,10 @@ export default function ReelsPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [commentPostId]);
 
-  // Optimistic toggle with rollback (fixed: snapshot taken from ref, not inside setState)
-  const toggle = useCallback(async (postId, flag, countKey, onApi, offApi) => {
-    const key = `${flag}:${postId}`;
-    if (pending.current.has(key)) return;
-    pending.current.add(key);
-
-    const snapshot = postsRef.current;
-    const current = snapshot.find((p) => String(p.id) === String(postId));
-    if (!current) { pending.current.delete(key); return; }
-
-    const was = Boolean(current[flag]);
-    const next = !was;
-
-    setPosts((ps) => ps.map((p) =>
-      String(p.id) !== String(postId) ? p : {
-        ...p,
-        [flag]: next,
-        [countKey]: Math.max(0, (p[countKey] ?? 0) + (next ? 1 : -1)),
-      }));
-
-    try {
-      await (was ? offApi() : onApi());
-    } catch (err) {
-      console.warn('[Feed] reaction failed, rolling back:', err.message);
-      setPosts(snapshot);
-    } finally {
-      pending.current.delete(key);
-    }
-  }, []);
-
-  const onAppreciate = (id) => toggle(id, 'appreciated', 'appreciations',
-    () => homePostService.addReaction(id, 'APPRECIATE'),
-    () => homePostService.removeReaction(id, 'APPRECIATE'));
-  const onHelpful = (id) => toggle(id, 'helpful', 'helpfulCount',
-    () => homePostService.addReaction(id, 'HELPFUL'),
-    () => homePostService.removeReaction(id, 'HELPFUL'));
-  const syncLearned = useCallback(async (id) => {
-    try {
-      const l = await getPostLearned(id);
-      setPosts((ps) => ps.map((p) => (String(p.id) !== String(id) ? p : { ...p, ...l })));
-    } catch (e) {
-      console.warn('[syncLearned] failed:', e.message);
-    }
-  }, []);
-
-  const onLearned = (id) => toggle(id, 'learned', 'learnedCount',
-    async () => { await homePostService.markLearned(id); await syncLearned(id); },
-    async () => { await homePostService.unmarkLearned(id); await syncLearned(id); });
+  const { toggleReaction, toggleLearned } = usePostReactions(posts, setPosts);
+  const onAppreciate = (id) => toggleReaction(id, 'APPRECIATE');
+  const onHelpful = (id) => toggleReaction(id, 'HELPFUL');
+  const onLearned = toggleLearned;
 
   const onCommentSync = useCallback((postId, total) => {
     setPosts((ps) => ps.map((p) =>

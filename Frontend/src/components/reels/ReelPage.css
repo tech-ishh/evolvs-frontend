@@ -236,3 +236,46 @@
 @media (min-width: 768px) and (max-height: 760px) {
   .rl-card { height: calc(100dvh - 24px); }
 }
+
+/* Creator row + Connect button */
+.rl-creator-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: auto;
+}
+
+.rl-overlay .rl-connect button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 16px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background 0.2s, color 0.2s, transform 0.15s;
+}
+
+.rl-overlay .rl-connect button:hover {
+  background: #fff;
+  color: #17102b;
+}
+
+.rl-overlay .rl-connect button:active {
+  transform: scale(0.95);
+}
+
+.rl-overlay .rl-connect button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

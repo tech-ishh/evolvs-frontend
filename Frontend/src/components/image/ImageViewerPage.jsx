@@ -12,6 +12,7 @@ import { takeListPosts, clearListPosts } from '../../utils/listPosts.js';
 import ShareSheet from '../shared/ShareSheet.jsx';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import SkillLoader from '../shared/SkillLoader.jsx';
+import { usePostReactions } from '../hooks/usePostReactions.js';
 import "../image/ImageViewerPage.css"
 
 const isImage = (p) => p.media?.type === 'image' && p.media?.src;
@@ -89,46 +90,8 @@ export default function ImageViewerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const REACTION_FIELDS = {
-    APPRECIATE: { flag: 'appreciated', count: 'appreciations' },
-    HELPFUL: { flag: 'helpful', count: 'helpfulCount' },
-  };
+  const { toggleReaction, toggleLearned } = usePostReactions(posts, setPosts);
 
-  const toggleReaction = useCallback(async (postId, type) => {
-    const key = `reaction:${postId}:${type}`;
-    if (pending.current.has(key)) return;
-
-    const snapshot = postsRef.current;
-    const current = snapshot.find((p) => String(p.id) === String(postId));
-    if (!current) { pending.current.delete(key); return; }
-
-    const mine = REACTION_FIELDS[type];
-    const was = Boolean(current[mine.flag]);
-    const next = !was;
-
-    // Optimistic update: only this reaction changes
-    setPosts((ps) => ps.map((p) =>
-      String(p.id) !== String(postId) ? p : {
-        ...p,
-        [mine.flag]: next,
-        [mine.count]: Math.max(0, (p[mine.count] ?? 0) + (next ? 1 : -1)),
-      }
-    ));
-
-    try {
-      if (was) await homePostService.removeReaction(postId, type);
-      else await homePostService.addReaction(postId, type);
-    } catch (err) {
-      if (was && err.status === 404) {
-        console.warn('[ImageViewer] reaction already removed on server');
-      } else {
-        console.warn('[ImageViewer] reaction failed, rolling back:', err.message);
-        setPosts(snapshot);
-      }
-    } finally {
-      pending.current.delete(key);
-    }
-  }, []);
 
   const go = useCallback((dir) => {
     setZoomed(false);
@@ -310,10 +273,7 @@ export default function ImageViewerPage() {
                 <strong>{fmt(post.helpfulCount)}</strong><span>Helpful</span>
               </button>
 
-              <button className={`iv-act ${post.learned ? 'on green' : ''}`}
-                onClick={() => toggle(post.id, 'learned', 'learnedCount',
-                  async () => { await homePostService.markLearned(post.id); await syncLearned(post.id); },
-                  async () => { await homePostService.unmarkLearned(post.id); await syncLearned(post.id); })}>
+              <button className={`iv-act ${post.learned ? 'on green' : ''}`} onClick={() => toggleLearned(post.id)} >
                 <CheckCircle2 size={20} />
                 <strong>{fmt(post.learnedCount)}</strong><span>Learned</span>
               </button>

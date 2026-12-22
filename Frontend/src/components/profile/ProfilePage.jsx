@@ -73,6 +73,7 @@ import { learnedService } from '../../services/learnedService.js';
 import { buildProfileShareUrl } from '../../utils/shareLink.js';
 import { formatGender } from '../../services/userProfileService.js';
 import InfoTip from '../info/InfoTip.jsx';
+import { usePostReactions } from '../hooks/usePostReactions.js';
 
 function openMyPost(postId, tab) {
   const filterMap = { images: 'image', reels: 'video', all: 'all', };
@@ -1723,6 +1724,7 @@ export default function ProfilePage() {
   const [college, setCollege] = useState(null);
   const [school, setSchool] = useState(null);
   const [identityOrgs, setIdentityOrgs] = useState({});
+  usePostReactions(posts, setPosts);
 
   // Comment panel state
   const [openCommentPostId, setOpenCommentPostId] = useState(null);
@@ -2181,7 +2183,7 @@ export default function ProfilePage() {
 
     // Listen for reaction / learned updates on the user's own posts
     const offUpdates = socketService.onPostUpdatesBatch((batch) => {
-      if (batch.some((u) => u.type === 'learned')) {
+      if (batch.some((u) => ['learned', 'LEARNING_UPDATED'].includes(u.type))) {
         learnedService.getMyLearnedCount().then(setLearnedTotal).catch(() => { });
       }
       if (!Array.isArray(batch) || batch.length === 0) return;

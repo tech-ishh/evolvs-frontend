@@ -16,7 +16,7 @@ import {
 import CommentPanel from '../shared/CommentPanel.jsx';
 import ShareSheet from '../shared/ShareSheet.jsx';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
-import { seriesService } from '../../services/seriesService.js';
+import { usePostReactions } from '../hooks/usePostReactions.js';
 import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 
 const fmt = (n = 0) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n));
@@ -234,111 +234,7 @@ export default function MyPostsViewerPage() {
         return () => window.removeEventListener('keydown', onKey);
     }, [commentPostId, confirmPost, menuPostId]);
 
-    // Re-read learned from its own API
-    const syncLearned = useCallback(async (postId) => {
-        try {
-            const l = await getPostLearned(postId);
-            setPosts((ps) => ps.map((p) =>
-                String(p.id) !== String(postId) ? p : { ...p, ...l }));
-        } catch (e) {
-            console.warn('[syncLearned] failed:', e.message);
-        }
-    }, []);
-
-    // Re-read reactions from the server (source of truth).
-    // If the user clicked again while this GET was in flight, the result is dropped.
-    const syncReactions = useCallback(async (postId, seq) => {
-        try {
-            const r = normaliseReactions(await getPostReactions(postId), postId);
-            if (seq != null && reactionSeq.current[String(postId)] !== seq) return;
-            setPosts((ps) => ps.map((p) =>
-                String(p.id) !== String(postId) ? p : {
-                    ...p,
-                    appreciated: r.appreciated,
-                    appreciations: r.appreciations,
-                    helpful: r.helpful,
-                    helpfulCount: r.helpfulCount,
-                }));
-        } catch (e) {
-            console.warn('[syncReactions] failed:', e.message);
-        }
-    }, []);
-
-    // Appreciate / Helpful are independent: each has its own lock, request and rollback.
-    const toggleReaction = useCallback(async (postId, type) => {
-        const key = `reaction:${postId}:${type}`;        // lock per post AND type
-        if (pending.current.has(key)) return;
-
-        const before = postsRef.current.find((p) => String(p.id) === String(postId));
-        if (!before) return;
-        pending.current.add(key);
-
-        const f = REACTION_FIELDS[type];
-        const was = Boolean(before[f.flag]);
-        const idKey = String(postId);
-        const seq = (reactionSeq.current[idKey] ?? 0) + 1;
-        reactionSeq.current[idKey] = seq;
-
-        // optimistic: only the clicked type changes
-        setPosts((ps) => ps.map((p) =>
-            String(p.id) !== idKey ? p : applyReaction(p, type, !was)));
-
-        try {
-            if (was) await homePostService.removeReaction(postId, type);
-            else await homePostService.addReaction(postId, type);
-        } catch (err) {
-            console.error('[Reaction] failed:', type, err.status, err.message);
-            // roll back ONLY this type's flag and count
-            setPosts((ps) => ps.map((p) =>
-                String(p.id) !== idKey ? p : {
-                    ...p,
-                    [f.flag]: before[f.flag],
-                    [f.count]: before[f.count],
-                }));
-            pending.current.delete(key);
-            return;
-        }
-
-        pending.current.delete(key);
-        await syncReactions(postId, seq);                // confirm with the server
-    }, [syncReactions]);
-
-    const toggleLearned = useCallback(async (postId) => {
-        const key = `learned:${postId}`;
-        if (pending.current.has(key)) return;
-
-        const before = postsRef.current.find((p) => String(p.id) === String(postId));
-        if (!before) return;
-        pending.current.add(key);
-
-        const was = Boolean(before.learned);
-        const next = !was;
-
-        setPosts((ps) => ps.map((p) =>
-            String(p.id) !== String(postId) ? p : {
-                ...p,
-                learned: next,
-                learnedCount: Math.max(0, (p.learnedCount ?? 0) + (next ? 1 : -1)),
-            }));
-
-        try {
-            if (was) await homePostService.unmarkLearned(postId);
-            else await homePostService.markLearned(postId);
-        } catch (err) {
-            console.error('[Learned] failed:', err.status, err.message);
-            setPosts((ps) => ps.map((p) =>
-                String(p.id) !== String(postId) ? p : {
-                    ...p,
-                    learned: before.learned,
-                    learnedCount: before.learnedCount,
-                }));
-            pending.current.delete(key);
-            return;
-        }
-
-        pending.current.delete(key);
-        await syncLearned(postId);
-    }, [syncLearned]);
+    const { toggleReaction, toggleLearned } = usePostReactions(posts, setPosts);
 
     const onCommentCount = useCallback((postId, delta) => {
         setPosts((ps) => ps.map((p) =>

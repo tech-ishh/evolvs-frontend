@@ -4,6 +4,7 @@ import { seriesService } from '../../services/seriesService.js';
 import { createPortal } from 'react-dom';
 import SkillLoader from '../shared/SkillLoader.jsx';
 import ConnectButton from '../shared/ConnectButton.jsx';
+import usePostReactions from '../hooks/usePostReactions.js';
 
 const ShareSheet = lazy(() => import('../shared/ShareSheet.jsx'));
 const CommentPanel = lazy(() => import('../shared/CommentPanel.jsx'));
@@ -3678,141 +3679,10 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
     ));
   }, []);
 
-  // ── Reaction + Learned in-flight guards ────────────────────────────────
-  // Sets of postIds currently awaiting a server response.  Prevents the
-  // user from firing duplicate requests while one is in-flight.
-  const pendingAppreciate = useRef(new Set());
-  const pendingHelpful = useRef(new Set());
-  const pendingLearned = useRef(new Set());
-  const syncReactions = useCallback(async (postId) => {
-    try {
-      const r = normaliseReactions(await getPostReactions(postId), postId);
-      setPosts((ps) => ps.map((p) =>
-        String(p.id) !== String(postId) ? p : {
-          ...p,
-          appreciated: r.appreciated,
-          appreciations: r.appreciations,
-          helpful: r.helpful,
-          helpfulCount: r.helpfulCount,
-        }
-      ));
-    } catch (e) {
-      console.warn('[syncReactions] failed:', e.message);
-    }
-  }, []);
-
-  const syncLearned = useCallback(async (postId) => {
-    try {
-      const l = await getPostLearned(postId);
-      setPosts((ps) => ps.map((p) =>
-        String(p.id) !== String(postId) ? p : { ...p, ...l }
-      ));
-    } catch (e) {
-      console.warn('[syncLearned] failed:', e.message);
-    }
-  }, []);
-  // Appreciation 
-  const handleAppreciate = useCallback(async (postId) => {
-    if (pendingAppreciate.current.has(postId)) return;
-    pendingAppreciate.current.add(postId);
-
-    const snapshot = postsRef.current;
-    const current = snapshot.find((p) => String(p.id) === String(postId));
-    if (!current) { pendingAppreciate.current.delete(postId); return; }
-
-    const was = Boolean(current.appreciated);
-    const next = !was;
-
-    setPosts((ps) => ps.map((p) =>
-      String(p.id) !== String(postId) ? p : {
-        ...p,
-        appreciated: next,
-        appreciations: Math.max(0, (p.appreciations ?? 0) + (next ? 1 : -1)),
-      }
-    ));
-
-    try {
-      if (was) await homePostService.removeReaction(postId, 'APPRECIATE');
-      else await homePostService.addReaction(postId, 'APPRECIATE');
-      await syncReactions(postId);   // server is the source of truth
-    } catch (err) {
-      console.error('[Appreciate] failed:', err.status, err.message);
-      setPosts(snapshot);
-    } finally {
-      pendingAppreciate.current.delete(postId);
-    }
-  }, [syncReactions]);
-
-  // helpful 
-  const handleHelpful = useCallback(async (postId) => {
-    if (pendingHelpful.current.has(postId)) return;
-    pendingHelpful.current.add(postId);
-
-    const snapshot = postsRef.current;
-    const current = snapshot.find((p) => String(p.id) === String(postId));
-    if (!current) { pendingHelpful.current.delete(postId); return; }
-
-    const was = Boolean(current.helpful);
-    const next = !was;
-
-    setPosts((ps) => ps.map((p) =>
-      String(p.id) !== String(postId) ? p : {
-        ...p,
-        helpful: next,
-        helpfulCount: Math.max(0, (p.helpfulCount ?? 0) + (next ? 1 : -1)),
-      }
-    ));
-
-    try {
-      if (was) await homePostService.removeReaction(postId, 'HELPFUL');
-      else await homePostService.addReaction(postId, 'HELPFUL');
-      await syncReactions(postId);
-    } catch (err) {
-      console.error('[Helpful] failed:', err.status, err.message);
-      setPosts(snapshot);
-    } finally {
-      pendingHelpful.current.delete(postId);
-    }
-  }, [syncReactions]);
-
-  // ── Learned ────────────────────────────────────────────────────────────────
-  const handleLearned = useCallback(async (postId) => {
-    if (pendingLearned.current.has(postId)) return;
-    pendingLearned.current.add(postId);
-
-    // Reliable snapshot (taken before any state change)
-    const snapshot = postsRef.current;
-    const current = snapshot.find((p) => String(p.id) === String(postId));
-    if (!current) {
-      pendingLearned.current.delete(postId);
-      return;
-    }
-    const was = Boolean(current.learned);
-    const next = !was;
-
-    // Optimistic update
-    setPosts((ps) =>
-      ps.map((p) =>
-        String(p.id) !== String(postId)
-          ? p
-          : {
-            ...p,
-            learned: next,
-            learnedCount: Math.max(0, (p.learnedCount ?? 0) + (next ? 1 : -1)),
-          }
-      )
-    );
-    try {
-      if (was) await homePostService.unmarkLearned(postId);
-      else await homePostService.markLearned(postId);
-      await syncLearned(postId);
-    } catch (err) {
-      console.error('[Learned] failed:', err.status, err.message);
-      setPosts(snapshot);
-    } finally {
-      pendingLearned.current.delete(postId);
-    }
-  }, [syncLearned]);
+  const { toggleReaction, toggleLearned } = usePostReactions(posts, setPosts);
+  const handleAppreciate = useCallback((id) => toggleReaction(id, 'APPRECIATE'), [toggleReaction]);
+  const handleHelpful = useCallback((id) => toggleReaction(id, 'HELPFUL'), [toggleReaction]);
+  const handleLearned = toggleLearned;
 
   // ── Socket.IO — posts-batch, post-updates-batch, comment-updates-batch ──
   useEffect(() => {
@@ -3863,44 +3733,6 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
       });
     });
 
-    // ── post-updates-batch: reaction / learned state changes ──────────────
-    const offUpdates = socketService.onPostUpdatesBatch((batch) => {
-      if (!Array.isArray(batch) || batch.length === 0) return;
-      console.log('[HomeFeed] post-updates-batch received:', batch.length, 'update(s)');
-
-      setPosts(prev => {
-        let changed = false;
-        const next = prev.map(post => {
-          const updates = batch.filter(
-            u => String(u.postId) === String(post.id)
-          );
-          if (updates.length === 0) return post;
-
-          let updated = { ...post };
-          updates.forEach(u => {
-            if (u.type === 'reaction') {
-              if (u.counts) {
-                if (typeof u.counts.APPRECIATE === 'number') {
-                  updated.appreciations = u.counts.APPRECIATE;
-                }
-                if (typeof u.counts.HELPFUL === 'number') {
-                  updated.helpfulCount = u.counts.HELPFUL;
-                }
-              }
-            } else if (u.type === 'learned') {
-              if (typeof u.counts?.LEARNED === 'number') {
-                updated.learnedCount = u.counts.LEARNED;
-              }
-            }
-          });
-          changed = true;
-          return updated;
-        });
-        return changed ? next : prev;
-      });
-    });
-
-    // ── comment-updates-batch: comment creation / update / deletion ────────
     const offComments = socketService.onCommentUpdatesBatch((batch) => {
       if (!Array.isArray(batch) || batch.length === 0) return;
       console.log('[HomeFeed] comment-updates-batch received:', batch.length, 'update(s)');
@@ -3931,7 +3763,6 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
 
     return () => {
       offPosts();
-      offUpdates();
       offComments();
       socketService.disconnect();
     };
