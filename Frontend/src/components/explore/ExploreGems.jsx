@@ -6,6 +6,7 @@ import { profileService } from "../../services/profileService";// ─── Draf
 const DRAFT_KEY = 'evolve-onboarding-draft';
 import { authService } from "../../services/authService";
 import { navigate } from '../../utils/navigate.js';
+import GemSlider from './GemSlider.jsx';
 
 /** Load the saved onboarding profile from localStorage. */
 function loadProfile() {
@@ -297,105 +298,21 @@ function SectionEmpty({ message }) {
   );
 }
 
-const CARDS_DESKTOP = 5;
-const CARDS_TABLET = 3;  // ≤ 900px
-const CARDS_MOBILE = 1;  // ≤ 540px
 
-/** Read the current cards-per-view from a CSS custom property set on the
- *  slider viewport — this keeps JS and CSS breakpoints in one place. */
-function getCardsPerView(viewportEl) {
-  if (!viewportEl) return CARDS_DESKTOP;
-  const val = parseInt(
-    getComputedStyle(viewportEl).getPropertyValue('--eg-cards-per-view').trim(),
-    10
-  );
-  return isNaN(val) ? CARDS_DESKTOP : val;
-}
-
-// ─── Horizontal Creator Slider ─────────────────────────────────────────────────
 function CreatorSlider({ creators, statusMap, onConnect, onViewProfile, connectingId }) {
-    const [startIndex, setStartIndex] = useState(0);
-  const [isAnimating, setIsAnimating] = useState(false);
-  const viewportRef = useRef(null);
-
-  // Derive cards-per-view reactively on resize
-  const [cardsPerView, setCardsPerView] = useState(CARDS_DESKTOP);
-  useEffect(() => {
-    const update = () => setCardsPerView(getCardsPerView(viewportRef.current));
-    update();
-    const ro = new ResizeObserver(update);
-    if (viewportRef.current) ro.observe(viewportRef.current);
-    return () => ro.disconnect();
-  }, []);
-
-  const totalCreators = creators.length;
-  const maxStart = Math.max(0, totalCreators - cardsPerView);
-  const atStart = startIndex === 0;
-  const atEnd = startIndex >= maxStart;
-
-  const slide = useCallback((direction) => {
-    if (isAnimating) return;
-    setIsAnimating(true);
-    setStartIndex((prev) => {
-      if (direction === 'next') return Math.min(prev + cardsPerView, maxStart);
-      return Math.max(prev - cardsPerView, 0);
-    });
-    setTimeout(() => setIsAnimating(false), 420);
-  }, [isAnimating, cardsPerView, maxStart]);
-
-  // The translateX offset: each card occupies (100% / cardsPerView) of the track
-  const translateX = -(startIndex * (100 / cardsPerView));
-
   return (
-    <div className="eg-slider-shell">
-      {/* ← Previous */}
-      <button
-        className={`eg-slider-nav eg-slider-prev ${atStart ? 'disabled' : ''}`}
-        onClick={() => slide('prev')}
-        disabled={atStart}
-        aria-label="Previous creators"
-      >
-        ←
-      </button>
-
-      {/* Clipping viewport */}
-      <div className="eg-slider-viewport" ref={viewportRef}>
-        {/* Sliding track — all cards live here */}
-        <div
-          className="eg-slider-track"
-          style={{
-            transform: `translateX(${translateX}%)`,
-            transition: isAnimating ? 'transform 400ms cubic-bezier(0.16, 1, 0.3, 1)' : 'none',
-          }}
-        >
-          {creators.map((creator, index) => (
-            <div
-              key={creator.id}
-              className="eg-slider-item"
-              style={{ '--eg-cards-per-view-item': cardsPerView }}
-            >
-              <CreatorCard
-                creator={creator}
-                status={statusMap[String(creator.id)]?.status ?? 'none'}
-                onConnect={onConnect}
-                onViewProfile={onViewProfile}
-                connectingId={connectingId}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Next → */}
-      <button
-        className={`eg-slider-nav eg-slider-next ${atEnd ? 'disabled' : ''}`}
-        onClick={() => slide('next')}
-        disabled={atEnd}
-        aria-label="Next creators"
-      >
-        →
-      </button>
-    </div>
+    <GemSlider>
+      {creators.map((creator) => (
+        <CreatorCard
+          key={creator.id}
+          creator={creator}
+          status={statusMap[String(creator.id)]?.status ?? 'none'}
+          onConnect={onConnect}
+          onViewProfile={onViewProfile}
+          connectingId={connectingId}
+        />
+      ))}
+    </GemSlider>
   );
 }
 

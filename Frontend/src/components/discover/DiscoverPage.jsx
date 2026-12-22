@@ -16,6 +16,7 @@ import { X } from "lucide-react";
 import { connectionService } from '../../services/connectionService.js';
 import { authService } from '../../services/authService.js';
 import GlobalSearch from '../search/GlobalSearch.jsx';
+import SkillLoader from '../shared/SkillLoader.jsx';
 
 /* ───────────────────────── STATIC CONTENT ───────────────────────── */
 const NAV = [
@@ -944,7 +945,7 @@ export default function DiscoverPage() {
           </div>
 
           {loading ? (
-            <p className="dx-muted">Loading your curiosities...</p>
+            <SkillLoader size="sm" label="Loading..." />
           ) : improveCards.length === 0 ? (
             <p className="dx-muted">Add skills to your profile to get personal picks here.</p>
           ) : (
@@ -1037,7 +1038,7 @@ export default function DiscoverPage() {
                 {skillError ? (
                   <p className="dx-muted" role="alert">{skillError}</p>
                 ) : skillLoading && skillPosts.length === 0 ? (
-                  <p className="dx-muted">Loading posts...</p>
+                  <SkillLoader size="sm" label="Loading..." />
                 ) : skillPosts.length === 0 ? (
                   <div className="dx-empty">
                     <Search size={28} />
@@ -1080,7 +1081,7 @@ export default function DiscoverPage() {
             {connError ? (
               <p className="dx-muted" role="alert">{connError}</p>
             ) : connLoading && connPosts.length === 0 ? (
-              <p className="dx-muted">Loading posts...</p>
+              <SkillLoader size="sm" label="Loading..." />
             ) : connPosts.length === 0 ? (
               <div className="dx-empty">
                 <Users size={28} />

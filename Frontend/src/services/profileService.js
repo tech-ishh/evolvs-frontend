@@ -213,11 +213,13 @@ export const profileService = {
     ]);
     const skillName = (id) => (val(idToName) ?? {})[Number(id)] ?? "";
 
-    // role: identityTypeId -> name
-    const identities = unwrap(val(idsRes));
+    const identities = profile.identities?.length ? profile.identities : unwrap(val(idsRes));
     const primary = identities.find((i) => i.isPrimary) ?? identities[0];
     const types = unwrap(val(typesRes));
-    const role = types.find((t) => t.id === primary?.identityTypeId)?.name ?? "";
+    const role =
+      primary?.identityType?.name ??
+      types.find((t) => t.id === primary?.identityTypeId)?.name ??
+      "";
     // identity orgs → { category: [names] }
     let orgDetails = {};
     if (primary?.id != null) {
@@ -276,7 +278,12 @@ export const profileService = {
               : [];
 
     return {
-      name: profile?.name || (profile?.username ?? "").replace(/[^\p{L}]+/gu, " ").trim(),
+      name:
+        profile.fullName ||
+        profile.name ||
+        (profile.username ?? "").replace(/[^\p{L}]+/gu, " ").trim(),
+      identityTypeIds: identities.map((i) => Number(i.identityTypeId)),
+      primaryIdentityTypeId: primary ? Number(primary.identityTypeId) : null,
       username: profile?.username ?? "",
       profilePhoto: profile?.avatarUrl ?? null,
       profilePhotoFile: null,
@@ -1344,21 +1351,27 @@ export const profileService = {
       });
     }
 
+    // The UI picks one role (primary). Keep the user's other identities.
+    const primaryId = identityTypeId != null ? Number(identityTypeId) : null;
+    const otherIds = (draft.identityTypeIds ?? []).filter(
+      (id) => id !== draft.primaryIdentityTypeId
+    );
+    const allIdentityIds =
+      primaryId != null ? [...new Set([...otherIds, primaryId])] : [];
+
     let profileSaved = false;
     let profileCreated = false;
 
     if (draft.username?.trim()) {
       const countryCode = getCountryCode(draft.country);
       const profileBody = {
+        ...(draft.name?.trim() ? { name: draft.name.trim() } : {}),
         username: draft.username.trim().toLowerCase(),
         ...(countryCode ? { countryCode } : {}),
         ...(draft.ageRange ? { ageRange: draft.ageRange } : {}),
         ...(draft.gender ? { gender: String(draft.gender).toUpperCase() } : {}),
-        ...(identityTypeId != null
-          ? {
-            identityTypeIds: [Number(identityTypeId)],
-            primaryIdentityTypeId: Number(identityTypeId),
-          }
+        ...(primaryId != null
+          ? { identityTypeIds: allIdentityIds, primaryIdentityTypeId: primaryId }
           : {}),
       };
 
@@ -1441,13 +1454,14 @@ export const profileService = {
         try {
           const res = await profileService.getUserIdentities();
           const list = Array.isArray(res) ? res : res?.data ?? res?.items ?? [];
-          alreadySaved = list.some(
-            (i) => Number(i.identityTypeId) === wantedId && (i.isPrimary ?? true)
-          );
+          alreadySaved =
+            list.length === allIdentityIds.length &&
+            allIdentityIds.every((id) => list.some((i) => Number(i.identityTypeId) === id)) &&
+            list.some((i) => Number(i.identityTypeId) === wantedId && i.isPrimary);
         } catch { /* ignore, just try to save */ }
 
         if (!alreadySaved) {
-          await profileService.selectUserIdentities([wantedId], wantedId);
+          await profileService.selectUserIdentities(allIdentityIds, wantedId);
         }
         // the "87" used by the identity-orgs APIs
         userIdentityId = await profileService.resolveUserIdentityId(wantedId);

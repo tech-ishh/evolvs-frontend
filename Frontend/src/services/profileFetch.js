@@ -8,6 +8,19 @@ export const invalidateProfile = () => {
   inflight = null;
 };
 
+/** Keeps fullName and identities together with the profile fields. */
+export const unwrapProfile = (body) => {
+  const data = body?.data ?? body;
+  if (!data || typeof data !== "object") return null;
+  if (!("profile" in data)) return data;
+  if (!data.profile) return null;
+  return {
+    ...data.profile,
+    fullName: data.fullName ?? "",
+    identities: data.identities ?? [],
+  };
+};
+
 /**
  * GET /api/profile, shared by every caller.
  * Returns the profile object, or null if the user has none yet.
@@ -34,8 +47,7 @@ export const fetchProfileOnce = () => {
         throw err;
       }
       const body = await res.json().catch(() => null);
-      const data = body?.data ?? body;
-      const profile = data?.profile ?? data;
+      const profile = unwrapProfile(body);
       return profile && typeof profile === "object" && Object.keys(profile).length
         ? profile
         : null;

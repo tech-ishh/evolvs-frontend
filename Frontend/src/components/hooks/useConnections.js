@@ -22,14 +22,17 @@ const subscribe = (l) => {
 const getSnapshot = () => store;
 const setEntry = (key, entry) => emit({ map: { ...store.map, [key]: entry } });
 
+let syncing = null; // je user mate GET chalu che
+
 async function syncFromServer(me) {
   const owner = String(me);
   if (store.owner !== owner) { // bijo user login thayo
     jobs.clear();
     emit({ owner, map: EMPTY, ready: false });
   }
-  if (jobs.size) return;
+  if (jobs.size || syncing === owner) return;
 
+  syncing = owner;
   const started = version;
   try {
     const map = await connectionService.getConnectionMap(me, { strict: true });
@@ -37,7 +40,31 @@ async function syncFromServer(me) {
     emit({ map: Object.fromEntries(map), ready: true });
   } catch (err) {
     console.warn('[useConnections] sync failed:', err.message);
+  } finally {
+    if (syncing === owner) syncing = null;
   }
+}
+
+// Gama etla button hoy, polling ek j chalse
+let watchers = 0;
+let stopPolling = null;
+
+function watch(me) {
+  watchers += 1;
+  if (watchers === 1) {
+    syncFromServer(me);
+    const refresh = () => { if (!document.hidden) syncFromServer(me); };
+    const timer = setInterval(refresh, POLL_MS);
+    window.addEventListener('focus', refresh);
+    stopPolling = () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }
+  return () => {
+    watchers -= 1;
+    if (watchers === 0) stopPolling();
+  };
 }
 
 // Ek backend call kare ane server ni navi state return kare
@@ -83,14 +110,7 @@ export function useConnections(me) {
   // Bija user na accept / reject / remove mate background check
   useEffect(() => {
     if (me == null) return undefined;
-    syncFromServer(me);
-    const refresh = () => { if (!document.hidden) syncFromServer(me); };
-    const timer = setInterval(refresh, POLL_MS);
-    window.addEventListener('focus', refresh);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', refresh);
-    };
+    return watch(me);
   }, [me]);
 
   const toggle = useCallback((person) => {

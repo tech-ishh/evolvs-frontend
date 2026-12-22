@@ -8,6 +8,8 @@ import { getStoredToken } from '../../services/sessionService.js';
 import { notificationService } from '../../services/notificationService.js';
 import { isMessageNotification } from '../../components/hooks/useNotificationCount.jsx';
 import { navigate as goTo } from '../../utils/navigate.js';
+import SkillLoader from '../shared/SkillLoader.jsx';
+
 
 /** Finds the person object on a connection record. side: 'received' | 'sent' */
 const getPerson = (rec, side) => {
@@ -367,7 +369,7 @@ export default function NotificationsPage() {
 
         <main className="np-main">
           {loading ? (
-            <p className="np-loading" role="status">Loading…</p>
+            <SkillLoader label="Loading notifications..." />
           ) : tab === 'all' ? (
             grouped.length === 0 ? (
               <Empty text="No notifications yet." />

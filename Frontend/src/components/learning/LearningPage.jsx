@@ -5,13 +5,14 @@ import {
   Sparkles, ThumbsUp, Layers, Eye, TrendingUp, TrendingDown, Flame,
 } from 'lucide-react';
 import { authService } from '../../services/authService.js';
-import { profileService } from '../../services/profileService.js';
+import { profileService } from '../../services/profileService.js'
 import { getProfile } from '../../services/getProfile.js';
 import { learnedService } from '../../services/learnedService.js';
 import { learningTrackingService } from '../../services/learningTrackingService.js';
 import { navigate as go } from '../../utils/navigate.js';
 import { homePostService } from '../../services/homePostService.js';
 import { getPostReactions, sumReactionTotals } from '../../services/reactionTotals.js';
+import SkillLoader from '../shared/SkillLoader.jsx';
 import './LearningPage.css';
 
 
@@ -125,7 +126,7 @@ function ContentTypesCard({ period, breakdown, loading, error }) {
       {error ? (
         <p className="lp-error" role="alert">{error}</p>
       ) : loading && breakdown.total === 0 ? (
-        <p className="lp-muted" role="status">Loading…</p>
+        <SkillLoader size="sm" label="Loading..." />
       ) : breakdown.total === 0 ? (
         <p className="lp-muted">Explore some posts to see your mix.</p>
       ) : (
@@ -445,7 +446,7 @@ export default function LearningPage() {
         </section>
 
         {error && <p className="lp-error" role="alert">{error}</p>}
-        {loading ? <p className="lp-muted" role="status">Loading your learning...</p> : (
+        {loading ? <SkillLoader label="Loading your learning..." /> : (
           <>
             {tab === 'Overview' && (
               <>

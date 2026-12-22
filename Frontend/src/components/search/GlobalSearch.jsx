@@ -6,6 +6,7 @@ import { discoverService } from '../../services/discoverService.js';
 import { homePostService } from '../../services/homePostService.js';
 import { useConnections } from '../hooks/useConnections.js';
 import { navigate } from '../../utils/navigate.js';
+import SkillLoader from '../shared/SkillLoader.jsx';
 import './GlobalSearch.css';
 
 const TYPES = [
@@ -225,7 +226,7 @@ export default function GlobalSearch({ inline = false, showConnect = false, auto
               <button type="button" className="gs-back" onClick={closeSkill}>
                 <ArrowLeft size={14} /> Posts on {skillView.skill.name}
               </button>
-              {skillView.loading && <p className="gs-note">Loading posts...</p>}
+              {skillView.loading && <SkillLoader size="sm" label="Loading posts..." />}
               {skillView.error && <p className="gs-note error">{skillView.error}</p>}
               {!skillView.loading && !skillView.error && skillView.posts.length === 0 && (
                 <p className="gs-note">No posts for this skill yet.</p>
@@ -239,7 +240,7 @@ export default function GlobalSearch({ inline = false, showConnect = false, auto
           ) : (
             <>
               {!active && <p className="gs-note">Type at least 2 letters.</p>}
-              {loading && <p className="gs-note">Searching...</p>}
+              {loading && <SkillLoader size="sm" label={`Searching ${typeLabel}...`} />}
               {error && <p className="gs-note error">{error}</p>}
               {active && !loading && !error && items.length === 0 && (
                 <p className="gs-note">No {typeLabel} found for “{q}”.</p>

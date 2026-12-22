@@ -11,6 +11,7 @@ import CommentPanel from '../shared/CommentPanel.jsx';
 import { takeListPosts, clearListPosts } from '../../utils/listPosts.js';
 import ShareSheet from '../shared/ShareSheet.jsx';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
+import SkillLoader from '../shared/SkillLoader.jsx';
 import "../image/ImageViewerPage.css"
 
 const isImage = (p) => p.media?.type === 'image' && p.media?.src;
@@ -235,7 +236,7 @@ export default function ImageViewerPage() {
       </button>
 
       {loading ? (
-        <div className="iv-empty">Loading…</div>
+        <div className="iv-empty"><SkillLoader label="Loading image..." /></div>
       ) : !post ? (
         <div className="iv-empty">Image not found.</div>
       ) : (

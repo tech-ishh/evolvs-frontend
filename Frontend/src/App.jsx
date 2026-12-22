@@ -9,6 +9,7 @@ import {
 } from './services/sessionService.js';
 import { adminService } from './services/adminService.js';
 import { Redirect } from './utils/navigate.js';
+import SkillLoader from './components/shared/SkillLoader.jsx';
 import './theme-dark.css';
 
 // ── Lazy pages (downloaded only when opened) ──
@@ -258,7 +259,7 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <Suspense fallback={<PageLoader />}>
+    <Suspense fallback={<SkillLoader fullPage size="lg" label="Loading Evolvs..." />}>
       <AppRoutes />
     </Suspense>
   );

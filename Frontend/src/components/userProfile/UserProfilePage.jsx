@@ -7,6 +7,7 @@ import { userProfileService, formatGender } from '../../services/userProfileServ
 import './Userprofilepage.css';
 import { navigate as go } from '../../utils/navigate.js';
 import { useConnections } from '../hooks/useConnections.js';
+import SkillLoader from '../shared/SkillLoader.jsx';
 
 function getUserIdFromPath() {
   const parts = window.location.pathname.split('/').filter(Boolean);
@@ -234,7 +235,7 @@ export default function UserProfilePage() {
         </h1>      </header>
 
       <main className="up-body">
-        {loading && <p className="up-note">Loading profile...</p>}
+        {loading && <SkillLoader label="Loading profile..." />}
         {!loading && error && <p className="up-note up-error">{error}</p>}
 
         {!loading && !error && profile && (

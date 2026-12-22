@@ -2,6 +2,8 @@ import React, { useState, useCallback, useRef, useEffect, Suspense, lazy } from 
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import { seriesService } from '../../services/seriesService.js';
 import { createPortal } from 'react-dom';
+import SkillLoader from '../shared/SkillLoader.jsx';
+import ConnectButton from '../shared/ConnectButton.jsx';
 
 const ShareSheet = lazy(() => import('../shared/ShareSheet.jsx'));
 const CommentPanel = lazy(() => import('../shared/CommentPanel.jsx'));
@@ -1043,7 +1045,7 @@ function DocumentCard({ post, onOpen }) {
 // FEED POST
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-function FeedPostBase({ post, isMostLearned, onLike, onSave, onFollow, onAppreciate, onHelpful, onLearned, onDiscuss, hideSeriesButton, onSeriesAdded }) {
+function FeedPostBase({ post, isMostLearned, onAppreciate, onHelpful, onLearned, onDiscuss, hideSeriesButton, onSeriesAdded }) {
   const [showMenu, setShowMenu] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [showSeriesPicker, setShowSeriesPicker] = useState(false);
@@ -1187,27 +1189,7 @@ function FeedPostBase({ post, isMostLearned, onLike, onSave, onFollow, onAppreci
             </span>
           )}
 
-          {!isOwnPost && (() => {
-            const status = post.connectionStatus ?? 'none';
-
-            const config = {
-              none: { label: '+ Connect', cls: '', aria: `Connect with ${post.creator.name}` },
-              pending: { label: 'Requested', cls: 'following', aria: `Cancel request to ${post.creator.name}` },
-              incoming: { label: 'Accept', cls: '', aria: `Accept request from ${post.creator.name}` },
-              connected: { label: 'Connected', cls: 'following', aria: `Disconnect from ${post.creator.name}` },
-            }[status];
-
-            return (
-              <button
-                className={`hp-follow-btn ${config.cls}`}
-                onClick={() => onFollow(post.id)}
-                aria-label={config.aria}
-              >
-                {status === 'connected' && <CheckCheck size={13} aria-hidden="true" />}
-                {config.label}
-              </button>
-            );
-          })()}
+          <ConnectButton userId={post.creator?.id} name={post.creator?.name} />
         </div>
       </div>
 
@@ -3464,7 +3446,7 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
         // 2) Everything else loads in the background
         const [profileData, connectionMap, idToName] = await Promise.all([
           getProfile.getProfile().catch(() => null),
-          connectionService.getConnectionMap(currentUserId).catch(() => new Map()),
+          Promise.resolve(new Map()),
           profileService.fetchSkillIdToNameMap().catch(() => ({})),
         ]);
         if (cancelled) return;
@@ -3682,97 +3664,6 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
   const postsRef = useRef([]);
   useEffect(() => { postsRef.current = posts; }, [posts]);
 
-  const pendingConnect = useRef(new Set()); // keyed by creatorId
-
-  // Update EVERY post by the same creator (they can have many posts in the feed)
-  const setCreatorConnection = useCallback((creatorId, patch) => {
-    setPosts((ps) =>
-      ps.map((p) =>
-        String(p.creator?.id) === String(creatorId) ? { ...p, ...patch } : p
-      )
-    );
-  }, []);
-
-  const handleFollow = useCallback(async (postId) => {
-    const post = postsRef.current.find((p) => String(p.id) === String(postId));
-    const creatorId = post?.creator?.id;
-
-    if (creatorId == null) {
-      console.warn('[HomeFeed] Creator user ID not found for post', postId);
-      return;
-    }
-
-    const key = String(creatorId);
-    if (pendingConnect.current.has(key)) return;
-    pendingConnect.current.add(key);
-
-    const authUser = authService.getCurrentUser();
-    const me = authUser?.id ?? authUser?.userId ?? authUser?._id ?? null;
-
-    const status = post.connectionStatus ?? 'none';
-    const prev = { connectionStatus: status, connectionId: post.connectionId ?? null };
-
-    // Re-reads the server state and syncs every post by this creator
-    const syncFromServer = async () => {
-      const map = await connectionService.getConnectionMap(me);
-      const entry = map.get(key);
-      setCreatorConnection(
-        creatorId,
-        entry
-          ? { connectionStatus: entry.status, connectionId: entry.connectionId }
-          : { connectionStatus: 'none', connectionId: null }
-      );
-      return entry;
-    };
-
-    try {
-      if (status === 'none') {
-        // ── Send request ──
-        setCreatorConnection(creatorId, { connectionStatus: 'pending' });
-        try {
-          const res = await connectionService.sendConnectionRequest(creatorId);
-          const newId = res?.data?.id ?? res?.id ?? res?.connectionId ?? null;
-          if (newId != null) setCreatorConnection(creatorId, { connectionId: newId });
-          else await syncFromServer();
-        } catch (err) {
-          if (err.status === 409) {
-            // Already exists on the server → just sync the UI, no rollback
-            await syncFromServer();
-            return;
-          }
-          throw err;
-        }
-
-      } else if (status === 'incoming') {
-        // ── Accept their request ──
-        let id = prev.connectionId;
-        if (id == null) id = (await syncFromServer())?.connectionId;
-        if (id == null) throw new Error('Connection record not found.');
-
-        setCreatorConnection(creatorId, { connectionStatus: 'connected' });
-        await connectionService.acceptConnectionRequest(id);
-
-      } else {
-        // ── Cancel pending request / remove connection ──
-        if (status === 'connected' &&
-          !window.confirm(`Remove ${post.creator.name} from your connections?`)) {
-          return;
-        }
-
-        let id = prev.connectionId;
-        if (id == null) id = (await syncFromServer())?.connectionId;
-        if (id == null) throw new Error('Connection record not found.');
-
-        setCreatorConnection(creatorId, { connectionStatus: 'none', connectionId: null });
-        await connectionService.removeConnection(id);
-      }
-    } catch (err) {
-      console.warn('[HomeFeed] Connection action failed – rolling back:', err.message);
-      setCreatorConnection(creatorId, prev);
-    } finally {
-      pendingConnect.current.delete(key);
-    }
-  }, [setCreatorConnection]);
 
   // ── Discuss: open comment panel ─────────────────────────────────────────
   const handleDiscuss = useCallback((postId) => {
@@ -4127,8 +4018,7 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
 
         {postsLoading ? (
           <>
-            <PostSkeleton />
-            <PostSkeleton />
+            <SkillLoader label="Loading your feed..." />
           </>
         ) : postsAuthError ? (
           <div className="hp-feed-empty" role="alert">
@@ -4154,7 +4044,6 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
               isMostLearned={mostLearnedIds.has(String(post.id))}
               onLike={handleLike}
               onSave={handleSave}
-              onFollow={handleFollow}
               onAppreciate={handleAppreciate}
               onHelpful={handleHelpful}
               onLearned={handleLearned}
@@ -4170,7 +4059,7 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
         )}
 
         {loadingMore && (
-          <div className="hp-feed-empty" role="status">Loading more posts...</div>
+          <SkillLoader size="sm" label="Loading more..." />
         )}
 
         {loadMoreError && (

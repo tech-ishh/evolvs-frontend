@@ -14,6 +14,7 @@ import { notificationService } from '../../services/notificationService.js';
 import { isMessageNotification } from '../../components/hooks/useNotificationCount.jsx';
 import { navigate } from '../../utils/navigate.js';
 import EmojiPicker from 'emoji-picker-react';
+import SkillLoader from '../shared/SkillLoader.jsx';
 import './MessagesPage.css';
 
 
@@ -558,7 +559,7 @@ function NewChatPanel({ onPick, onClose }) {
         </button>
       </div>
 
-      {loading && <div className="mp-newchat-note">Searching…</div>}
+      {loading && <SkillLoader size="sm" label="Searching..." />}
       {error && <div className="mp-newchat-note" style={{ color: '#c41c4a' }}>{error}</div>}
       {!loading && !error && q.trim().length >= 2 && results.length === 0 && (
         <div className="mp-newchat-note">No connections found</div>
@@ -753,7 +754,7 @@ function ChatWindow({
         <div className="mp-date-sep"><span className="mp-date-sep-label">Today</span></div>
 
         {loading && messages.length === 0 && (
-          <p style={{ textAlign: 'center', fontSize: 13, color: 'rgba(9,3,15,0.4)' }}>Loading messages…</p>
+          <SkillLoader size="sm" label="Loading messages..." />
         )}
 
         {q && visible.length === 0 && (
@@ -1185,9 +1186,7 @@ export default function MessagesPage() {
         )}
         <div className="mp-conv-list" role="list" aria-label="Conversation list">
           {convLoading ? (
-            <div style={{ padding: '24px 20px', fontSize: 14, color: 'rgba(9,3,15,0.4)' }}>
-              Loading conversations…
-            </div>
+            <SkillLoader size="sm" label="Loading conversations..." />
           ) : convError ? (
             <div style={{ padding: '24px 20px', fontSize: 14, color: '#c41c4a' }}>{convError}</div>
           ) : filteredConversations.length === 0 ? (

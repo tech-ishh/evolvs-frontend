@@ -14,6 +14,7 @@ import { enrichCreators } from '../../services/discoverService.js';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import { attachReactionData, getPostLearned } from '../../services/reactionTotals.js';
 import { seriesService } from '../../services/seriesService.js';
+import SkillLoader from '../shared/SkillLoader.jsx';
 import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 import "../reels/ReelPage.css";
 
@@ -556,7 +557,7 @@ export default function ReelsPage() {
       </button>
 
       {loading ? (
-        <div className="rl-empty">Loading…</div>
+        <div className="rl-empty"><SkillLoader label="Loading posts..." /></div>
       ) : posts.length === 0 ? (
         <div className="rl-empty">No posts yet.</div>
       ) : (
@@ -583,7 +584,7 @@ export default function ReelsPage() {
           padding: '6px 14px', borderRadius: 20, background: 'rgba(0,0,0,.6)',
           color: '#fff', fontSize: 12, zIndex: 20,
         }}>
-          Loading more…
+          <SkillLoader size="sm" label="" delay={0} />
         </div>
       )}
 
