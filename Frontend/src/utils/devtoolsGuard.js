@@ -10,10 +10,12 @@ const isOwner = () => {
     return false;
   }
 };
+const GUARD_ENABLED = false;
 
 export function enableDevtoolsGuard() {
+  if (!GUARD_ENABLED || import.meta.env.DEV || isOwner()) return () => {};
   // Never block in development, and never block you (the owner)
-  if (import.meta.env.DEV || isOwner()) return () => {};
+  // if (import.meta.env.DEV || isOwner()) return () => {};
 
   const onContextMenu = (e) => e.preventDefault();
 
