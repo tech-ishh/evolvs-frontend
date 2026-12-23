@@ -162,7 +162,7 @@ const openPost = (post, list = []) => {
   sessionStorage.setItem('evolv-reel-back', '/discover');
 
   // ReelsPage handles both images and videos with vertical scrolling
-  navigate('/reels');
+  navigate('/shortVideo');
 };
 
 /* Username shown on the tile */

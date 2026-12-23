@@ -837,7 +837,7 @@ function openMedia(postId) {
   sessionStorage.setItem('evolv-reel-start', String(postId));
   sessionStorage.removeItem('evolv-image-start'); // avoid stale key
   sessionStorage.setItem('evolv-reel-back', window.location.pathname || '/home');
-  navigate('/reels');
+  navigate('/shortVideo');
   window.dispatchEvent(new Event('navigated'));
 }
 
@@ -848,12 +848,6 @@ function openDocument(postId) {
   sessionStorage.setItem('evolv-doc-start', String(postId));
   sessionStorage.setItem('evolv-reel-back', window.location.pathname || '/home');
   navigate('/document');
-  window.dispatchEvent(new Event('navigated'));
-}
-
-function openSeries(seriesId) {
-  if (seriesId == null) return;
-  navigate(`/series/${seriesId}`);
   window.dispatchEvent(new Event('navigated'));
 }
 

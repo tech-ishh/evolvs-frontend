@@ -216,7 +216,7 @@ export default function UserProfilePage() {
     sessionStorage.setItem('evolv-list-posts', JSON.stringify(list));
     sessionStorage.setItem(isVideo ? 'evolv-reel-start' : 'evolv-image-start', String(post.id));
     sessionStorage.setItem(isVideo ? 'evolv-reel-back' : 'evolv-image-back', `/profile/${userId}`);
-    go(isVideo ? '/reels' : '/image');
+    go(isVideo ? '/shortVideo' : '/image');
   };
 
   const goBack = () => (window.history.length > 1 ? window.history.back() : go('/home'));

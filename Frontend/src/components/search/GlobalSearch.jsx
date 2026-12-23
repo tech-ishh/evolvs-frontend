@@ -53,7 +53,7 @@ function openPost(post) {
   sessionStorage.setItem('evolv-reel-start', String(id));
   sessionStorage.setItem('evolv-reel-back', window.location.pathname);
   sessionStorage.removeItem('evolv-reel-cursor');
-  go('/reels');
+  go('/shortVideo');
   return true;
 }
 
