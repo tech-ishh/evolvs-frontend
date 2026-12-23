@@ -141,13 +141,50 @@ export default function GlobalSearch({ inline = false, showConnect = false, auto
     }
   };
 
-  const openResult = (post, title) => {
+  // Temporary: share-link thi full post (media sathe) lavo
+  const getPostById = async (id, userId) => {
+    const url = await homePostService.createShareLink(id);
+    const token = url.split(/[?#]/)[0].split('/').filter(Boolean).pop();
+    const data = await homePostService.getSharedPost(decodeURIComponent(token));
+    const full = toViewerPost(data?.post ?? data);
+
+    return {
+      ...full,
+      id,
+      creator: { ...full.creator, id: full.creator?.id ?? userId },
+    };
+  };
+
+  const openResult = async (post, title) => {
     if (openPost(post)) {
       setOpen(false);
       return;
     }
-    console.log('[Search] no media in post:', post);
-    setTextView({ title });
+
+    const req = ++skillReq.current;
+    setTextView({ title, loading: true });
+
+    try {
+      const full = await getPostById(post.id, post.creator?.id);
+      if (req !== skillReq.current) return; // user e Back dabavyu
+
+      if (full.media?.src && full.media.type !== 'document') {
+        openPost(full);
+        setOpen(false);
+        return;
+      }
+
+      setTextView({
+        title,
+        docUrl: full.media?.type === 'document' ? full.media.src : '',
+        message: full.media?.src ? '' : 'This post has no image or video.',
+      });
+    } catch (err) {
+      console.error('[Search] could not open post:', err);
+      if (req === skillReq.current) {
+        setTextView({ title, message: err.message || 'Could not open this post.' });
+      }
+    }
   };
 
   const select = (item) => {
@@ -215,11 +252,17 @@ export default function GlobalSearch({ inline = false, showConnect = false, auto
 
           {textView ? (
             <>
-              <button type="button" className="gs-back" onClick={() => setTextView(null)}>
+              <button type="button" className="gs-back" onClick={closeSkill}>
                 <ArrowLeft size={14} /> Back
               </button>
               <p className="gs-note">{textView.title}</p>
-              <p className="gs-note">No image, video or document found for this post.</p>
+              {textView.loading && <SkillLoader size="sm" label="Opening post..." />}
+              {textView.message && <p className="gs-note">{textView.message}</p>}
+              {textView.docUrl && (
+                <a className="gs-back" href={textView.docUrl} target="_blank" rel="noopener noreferrer">
+                  Open document
+                </a>
+              )}
             </>
           ) : skillView ? (
             <>

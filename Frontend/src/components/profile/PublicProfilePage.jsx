@@ -45,12 +45,10 @@ function SkillChips({ title, items }) {
   const names = (items || []).map(skillName).filter(Boolean);
   if (names.length === 0) return null;
   return (
-    <section className="sp-section">
-      <h2 className="sp-section-title">{title}</h2>
-      <div className="sp-chips">
-        {names.map((n) => (
-          <span key={n} className="sp-chip">{n}</span>
-        ))}
+    <section className="pub-card">
+      <h2 className="pub-title">{title}</h2>
+      <div className="pub-chips">
+        {names.map((n) => <span key={n} className="pub-chip">{n}</span>)}
       </div>
     </section>
   );
@@ -98,7 +96,7 @@ export default function PublicProfilePage({ username }) {
         // ⚠️ Adjust these keys to match what your backend returns
         setLearning(data?.skills?.learning ?? data?.learning ?? data?.currentlyLearning ?? []);
         setCurious(data?.skills?.curious ?? data?.curious ?? data?.curiousAbout ?? []);
-        setPosts(data?.posts ?? []);
+        setPosts(data?.posts ?? data?.recentPosts ?? []);
         // identity-orgs for the primary identity
         const list = data?.identities ?? [];
         const primary = list.find((i) => i?.isPrimary) ?? list[0];
@@ -126,18 +124,14 @@ export default function PublicProfilePage({ username }) {
   }, [profile]);
 
   if (loading) {
-    return (
-      <div className="sp-page">
-        <div className="sp-state">Loading profile…</div>
-      </div>
-    );
+    return <div className="pub-page"><div className="pub-state">Loading profile…</div></div>;
   }
   if (error || !profile) {
     return (
-      <div className="sp-page">
-        <div className="sp-state">
+      <div className="pub-page">
+        <div className="pub-state">
           <p>{error || 'Profile not found'}</p>
-          <button className="sp-btn sp-btn-primary" onClick={() => navigate('/')}>Go to EVOLV</button>
+          <button className="pub-btn primary" onClick={() => navigate('/')}>Go to EVOLV</button>
         </div>
       </div>
     );
@@ -147,8 +141,11 @@ export default function PublicProfilePage({ username }) {
     .split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   const country = getCountry(profile.countryCode);
   const role = getRole(identities);
+  const totalPosts = Number(stats?.totalPosts) || 0;
 
-  const isReel = (p) => p?.type === 'reel' || p?.type === 'video' || p?.mediaType === 'video';
+  const mediaOf = (p) => (Array.isArray(p?.media) ? p.media[0] : p?.media);
+  const isReel = (p) =>
+    /video|reel/i.test(`${p?.type} ${p?.postType} ${p?.mediaType} ${mediaOf(p)?.mediaType}`);
   const visiblePosts = tab === 'reels' ? posts.filter(isReel) : posts;
 
   const goBack = () => {
@@ -157,139 +154,107 @@ export default function PublicProfilePage({ username }) {
   };
 
   return (
-    <div className="sp-page">
-      <div className="sp-container">
-        {/* Top bar */}
-        <header className="sp-topbar">
-          <button className="sp-back" onClick={goBack} aria-label="Go back">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 12H5M12 19l-7-7 7-7" />
-            </svg>
-          </button>
-          <h1 className="sp-topbar-title">@{profile.username}</h1>
-        </header>
+    <div className="pub-page">
+      <header className="pub-topbar">
+        <button className="pub-back" onClick={goBack} aria-label="Go back">←</button>
+        <span className="pub-handle">@{profile.username}</span>
+        <button className="pub-btn primary small" onClick={() => navigate('/signup')}>Sign up</button>
+      </header>
 
-        {/* Avatar + stats */}
-        <div className="sp-head">
+      <main className="pub-layout">
+        <aside className="pub-card pub-profile">
+          <div className="pub-cover" />
           {profile.avatarUrl ? (
-            <img src={profile.avatarUrl} alt={profile.fullName} className="sp-avatar" />
+            <img src={profile.avatarUrl} alt={profile.fullName} className="pub-avatar" />
           ) : (
-            <div className="sp-avatar sp-avatar-fallback">{initials}</div>
+            <div className="pub-avatar pub-initials">{initials}</div>
           )}
 
-          <div className="sp-stats">
+          <h1 className="pub-name">{profile.fullName}</h1>
+          <p className="pub-user">@{profile.username}</p>
+
+          <div className="pub-meta">
+            {role && <span>🎓 {role}</span>}
+            {college && <span>🏫 {college}</span>}
+            {country && <span>{country.flag} {country.name}</span>}
+          </div>
+          {profile.bio && <p className="pub-bio">{profile.bio}</p>}
+
+          <div className="pub-stats">
             {[
-              ['Posts', stats?.totalPosts],
+              ['Posts', totalPosts],
               ['Connections', stats?.totalConnections],
               ['Skills', stats?.totalSkills],
             ].map(([label, value]) => (
-              <div key={label} className="sp-stat">
+              <div key={label}>
                 <strong>{formatCount(value)}</strong>
                 <span>{label}</span>
               </div>
             ))}
           </div>
-        </div>
 
-        {/* Identity */}
-        <div className="sp-info">
-          <h2 className="sp-name">{profile.fullName}</h2>
-          {(role || country || college) && (
-            <p className="sp-meta">
-              {role && <span>🎓 {role}</span>}
-              {college && <span>🏫 {college}</span>}
-              {country && <span>{country.flag} {country.name}</span>}
-            </p>
-          )}
-          {profile.bio && <p className="sp-bio">{profile.bio}</p>}
-          {Object.entries(identityOrgs).map(([category, names]) => (
-            <div key={category} style={{ marginTop: 10 }}>
-              <p className="sp-org-title">{category}</p>
-              <div className="sp-chips">
-                {names.map((n) => <span key={n} className="sp-chip">{n}</span>)}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Actions */}
-        <div className="sp-actions">
-          <button className="sp-btn sp-btn-primary" onClick={() => navigate('/signup')}>
-            Join EVOLV to connect
-          </button>
-          <button className="sp-btn" onClick={() => navigate('/login')}>
-            Log in to message
-          </button>
-        </div>
-
-        <SkillChips title="Currently learning" items={learning} />
-        <SkillChips title="Curious about" items={curious} />
-
-        {/* Tabs */}
-        <div className="sp-tabs" role="tablist">
-          <button
-            role="tab"
-            aria-selected={tab === 'posts'}
-            className={`sp-tab ${tab === 'posts' ? 'is-active' : ''}`}
-            onClick={() => setTab('posts')}
-            aria-label="Posts"
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
-            </svg>
-          </button>
-          <button
-            role="tab"
-            aria-selected={tab === 'reels'}
-            className={`sp-tab ${tab === 'reels' ? 'is-active' : ''}`}
-            onClick={() => setTab('reels')}
-            aria-label="Reels"
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <path d="M3 8h18M3 16h18M8 3v18M16 3v18" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Posts grid */}
-        {visiblePosts.length > 0 ? (
-          <div className="sp-grid">
-            {visiblePosts.map((p, i) => {
-              const thumb = p?.thumbnailUrl || p?.mediaUrl || p?.imageUrl || p?.url;
-              return (
-                <button
-                  key={p?.id ?? i}
-                  className="sp-tile"
-                  onClick={() => navigate('/signup')}
-                  aria-label="View post"
-                >
-                  {thumb ? (
-                    isReel(p) && !p?.thumbnailUrl ? (
-                      <video src={thumb} muted preload="metadata" />
-                    ) : (
-                      <img src={thumb} alt="" loading="lazy" />
-                    )
-                  ) : (
-                    <div className="sp-tile-empty" />
-                  )}
-                  {isReel(p) && (
-                    <svg className="sp-play" width="18" height="18" viewBox="0 0 24 24" fill="#fff">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                  )}
-                </button>
-              );
-            })}
+          <div className="pub-actions">
+            <button className="pub-btn primary" onClick={() => navigate('/signup')}>
+              Join EVOLV to connect
+            </button>
+            <button className="pub-btn" onClick={() => navigate('/login')}>
+              Log in to message
+            </button>
           </div>
-        ) : (
-          <p className="sp-empty">
-            {tab === 'reels' ? 'No reels yet.' : 'No posts yet.'}
-          </p>
-        )}
-      </div>
+        </aside>
+
+        <div className="pub-content">
+          {Object.entries(identityOrgs).map(([category, names]) => (
+            <SkillChips key={category} title={category} items={names} />
+          ))}
+          <SkillChips title="Currently learning" items={learning} />
+          <SkillChips title="Curious about" items={curious} />
+
+          <section className="pub-card">
+            <div className="pub-tabs" role="tablist">
+              {[['posts', 'All posts'], ['reels', 'Short videos']].map(([id, label]) => (
+                <button key={id} role="tab" aria-selected={tab === id}
+                  className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {visiblePosts.length > 0 ? (
+              <div className="pub-grid">
+                {visiblePosts.map((p, i) => {
+                  const m = mediaOf(p);
+                  const poster = p?.thumbnailUrl || m?.thumbnailUrl;
+                  const src = poster || p?.mediaUrl || m?.mediaUrl || p?.imageUrl || p?.url;
+                  return (
+                    <button key={p?.id ?? i} className="pub-tile"
+                      onClick={() => navigate('/signup')} aria-label="View post">
+                      {src && (isReel(p) && !poster
+                        ? <video src={src} muted preload="metadata" />
+                        : <img src={src} alt="" loading="lazy" />)}
+                      {isReel(p) && <span className="pub-play">▶</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="pub-empty">
+                {totalPosts > 0 && posts.length === 0 ? (
+                  <>
+                    <h3>See what {profile.fullName} is sharing</h3>
+                    <p>Join EVOLV to view their posts.</p>
+                    <button className="pub-btn primary" onClick={() => navigate('/signup')}>
+                      Join EVOLV
+                    </button>
+                  </>
+                ) : (
+                  <p>{tab === 'reels' ? 'No short videos yet.' : 'No posts yet.'}</p>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
     </div>
   );
 }

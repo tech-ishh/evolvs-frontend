@@ -673,7 +673,7 @@ function HomeHeader({ user, profileAvatar, profileName, onOpenSidebar, onOpenRig
 
 
   return (
-    <header className="hp-feed-header" style={{ marginTop: '10px', gap: "10px" }}>
+    <header className="hp-feed-header">
       <button
         type="button"
         className="hp-mobile-menu-btn"
@@ -689,7 +689,7 @@ function HomeHeader({ user, profileAvatar, profileName, onOpenSidebar, onOpenRig
         <GlobalSearch />
       </div>
 
-      <div className="hp-feed-header-right" style={{ display: 'flex', justifyContent: 'end', alignItems: 'center', }}>
+      <div className="hp-feed-header-right">
         <button
           type="button"
           className="hp-icon-btn hp-mobile-search-btn"
