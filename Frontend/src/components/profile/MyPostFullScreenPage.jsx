@@ -17,6 +17,8 @@ import {
   normaliseReactions,
   getCachedFlags,
 } from '../../services/reactionTotals.js';
+import { enrichPost } from '../../utils/enrichPost.js';
+import { mergeById, videoSrc, videoPoster } from '../../utils/media.js';
 
 const fmt = (n = 0) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n));
 const isViewable = (p) => ['image', 'video'].includes(p?.media?.type) && p?.media?.src;
@@ -34,14 +36,13 @@ export default function MyPostFullScreenPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [index, setIndex] = useState(0);
+
   const [zoomed, setZoomed] = useState(false);
   const [commentPostId, setCommentPostId] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [sharePostId, setSharePostId] = useState(null);
-
-  const pending = useRef(new Set());
   const postsRef = useRef([]);
   const touchX = useRef(null);
   useEffect(() => { postsRef.current = posts; }, [posts]);
@@ -67,33 +68,6 @@ export default function MyPostFullScreenPage() {
       try {
         const mine = await homePostService.getMyPosts(userId).catch(() => []);
         const list = (mine || []).filter(isViewable);
-
-        const isNumericId = (id) => /^\d+$/.test(String(id));
-
-        const enriched = await Promise.all(
-          list.map(async (p) => {
-            if (!isNumericId(p.id)) return p;
-
-            const cached = getCachedFlags(p.id);
-
-            const [reactionRes, learnedRes] = await Promise.allSettled([
-              getPostReactions(p.id),   // appreciate + helpful
-              getPostLearned(p.id),     // learned count + my learned state
-            ]);
-
-            const reactions =
-              reactionRes.status === 'fulfilled'
-                ? normaliseReactions(reactionRes.value, p.id)
-                : { appreciated: cached.appreciated, helpful: cached.helpful };
-
-            const learned =
-              learnedRes.status === 'fulfilled'
-                ? learnedRes.value            // { learned, learnedCount }
-                : { learned: cached.learned };
-
-            return { ...p, ...reactions, ...learned };
-          })
-        );
         if (cancelled) return;
 
         const startFilter = sessionStorage.getItem('evolv-fs-filter') || 'all';
@@ -101,15 +75,19 @@ export default function MyPostFullScreenPage() {
         sessionStorage.removeItem('evolv-fs-filter');
         sessionStorage.removeItem('evolv-fs-start');
 
-        const base = ['image', 'video'].includes(startFilter)
-          ? enriched.filter((p) => p.media.type === startFilter)
-          : enriched;
         const f = ['image', 'video'].includes(startFilter) ? startFilter : 'all';
-
-        setPosts(enriched);
-        setFilter(f);
+        const base = f === 'all' ? list : list.filter((p) => p.media.type === f);
         const i = base.findIndex((p) => String(p.id) === startId);
+
+        // 1) pehla post batavo
+        setPosts(list);
+        setFilter(f);
         setIndex(i >= 0 ? i : 0);
+        setLoading(false);
+
+        // 2) pachi reactions ane learned lavo
+        const enriched = await Promise.all(list.map(enrichPost));
+        if (!cancelled) setPosts((prev) => mergeById(prev, enriched));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -147,7 +125,7 @@ export default function MyPostFullScreenPage() {
     touchX.current = null;
     if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1);
   };
-  
+
   const { toggleReaction, toggleLearned } = usePostReactions(posts, setPosts);
 
   const onCommentCount = useCallback((postId, delta) => {
@@ -301,8 +279,8 @@ export default function MyPostFullScreenPage() {
                   <video
                     key={post.id}
                     className="fs-video"
-                    src={post.media.src}
-                    poster={post.media.poster}
+                    src={videoSrc(post.media.src)}
+                    poster={post.media.poster || videoPoster(post.media.src)}
                     controls
                     controlsList="nofullscreen noremoteplayback"
                     disablePictureInPicture

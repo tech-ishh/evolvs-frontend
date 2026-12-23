@@ -17,6 +17,8 @@ import CommentPanel from '../shared/CommentPanel.jsx';
 import ShareSheet from '../shared/ShareSheet.jsx';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import { usePostReactions } from '../hooks/usePostReactions.js';
+import { enrichPost } from '../../utils/enrichPost.js';
+import { mergeById, videoSrc, videoPoster } from '../../utils/media.js';
 import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 
 const fmt = (n = 0) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n));
@@ -161,43 +163,21 @@ export default function MyPostsViewerPage() {
             try {
                 const mine = await homePostService.getMyPosts(userId).catch(() => []);
                 const list = (mine || []).filter(isMedia);
-
-                const isNumericId = (id) => /^\d+$/.test(String(id));
-
-                const enriched = await Promise.all(
-                    list.map(async (p) => {
-                        if (!isNumericId(p.id)) return p;
-
-                        const cached = getCachedFlags(p.id);
-
-                        const [reactionRes, learnedRes] = await Promise.allSettled([
-                            getPostReactions(p.id),   // GET /reactions (appreciate + helpful)
-                            getPostLearned(p.id),     // GET learned (separate API)
-                        ]);
-
-                        const reactions =
-                            reactionRes.status === 'fulfilled'
-                                ? normaliseReactions(reactionRes.value, p.id)
-                                : { appreciated: cached.appreciated, helpful: cached.helpful };
-
-                        const learned =
-                            learnedRes.status === 'fulfilled'
-                                ? learnedRes.value
-                                : { learned: cached.learned };
-
-                        return { ...p, ...reactions, ...learned };
-                    })
-                );
                 if (cancelled) return;
-
 
                 const startFilter = sessionStorage.getItem('evolv-myposts-filter') || 'all';
                 startIdRef.current = sessionStorage.getItem('evolv-myposts-start');
                 sessionStorage.removeItem('evolv-myposts-filter');
                 sessionStorage.removeItem('evolv-myposts-start');
 
-                setPosts(enriched);
+                // 1) pehla posts batavo
+                setPosts(list);
                 setFilter(startFilter);
+                setLoading(false);
+
+                // 2) pachi reactions ane learned lavo
+                const enriched = await Promise.all(list.map(enrichPost));
+                if (!cancelled) setPosts((prev) => mergeById(prev, enriched));
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -289,8 +269,8 @@ export default function MyPostsViewerPage() {
         if (type === 'video') {
             return (
                 <PostVideo
-                    src={post.media.src}
-                    poster={post.media.poster}
+                    src={videoSrc(post.media.src)}
+                    poster={post.media.poster || videoPoster(post.media.src)}
                     onOpen={() => openFullScreen(post.id, filter)}
                     onLike={likeOnce}
                 />

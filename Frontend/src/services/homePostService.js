@@ -61,7 +61,7 @@ const getToken = () =>
 
 
 
-const request = async (path, options = {}) => {
+const rawRequest = async (path, options = {}) => {
   const { silentStatuses = [], ...fetchOptions } = options;
   const startedAt = Date.now();
   const token = getToken();
@@ -139,6 +139,16 @@ const request = async (path, options = {}) => {
   } finally {
     clearTimeout(timeoutId);
   }
+};
+const inflight = new Map();
+
+const request = (path, options = {}) => {
+  if ((options.method ?? 'GET') !== 'GET') return rawRequest(path, options);
+  const key = `${getToken()}|${path}`;
+  if (!inflight.has(key)) {
+    inflight.set(key, rawRequest(path, options).finally(() => inflight.delete(key)));
+  }
+  return inflight.get(key);
 };
 /** Upload FormData with progress + timing logs. Used for image/video posts. */
 const uploadWithProgress = (path, formData, onProgress) =>

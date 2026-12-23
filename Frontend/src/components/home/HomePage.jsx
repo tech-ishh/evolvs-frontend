@@ -63,6 +63,7 @@ import { useConnectionRequestCount } from '../../components/hooks/useConnectionR
 import { navigate } from '../../utils/navigate.js';
 import SeriesExploreButton, { getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 import GlobalSearch from '../search/GlobalSearch.jsx';
+import { imageSrc as optimizeMedia, videoSrc, videoPoster } from '../../utils/media.js';
 
 import {
   getPostReactions,
@@ -73,16 +74,6 @@ import {
 } from '../../services/reactionTotals.js';
 
 import './HomePage.css';
-
-const optimizeMedia = (url, w = 720) =>
-  typeof url === 'string' && url.includes('/upload/')
-    ? url.replace('/upload/', `/upload/f_auto,q_auto,w_${w}/`)
-    : url;
-
-const videoPoster = (url) =>
-  typeof url === 'string' && url.includes('/upload/')
-    ? url.replace('/upload/', '/upload/so_0,f_jpg,q_auto,w_720/').replace(/\.\w+$/, '.jpg')
-    : undefined;
 
 function openUserProfile(userId) {
   if (userId == null) return;
@@ -867,7 +858,7 @@ function FeedVideo({ post, onDoubleLike }) {
     if (!box) return undefined;
     const io = new IntersectionObserver(
       ([e]) => { if (e.isIntersecting) { setShouldLoad(true); io.disconnect(); } },
-      { rootMargin: '400px 0px' }
+      { root: box.closest('.hp-feed'), rootMargin: '400px 0px' }
     );
     io.observe(box);
     return () => io.disconnect();
@@ -899,7 +890,7 @@ function FeedVideo({ post, onDoubleLike }) {
     >
       <video
         ref={videoRef}
-        src={shouldLoad ? optimizeMedia(post.media.src) : undefined}
+        src={shouldLoad ? videoSrc(post.media.src) : undefined}
         poster={post.media.poster || videoPoster(post.media.src)}
         muted loop playsInline preload="none"
         onLoadedMetadata={(e) => {

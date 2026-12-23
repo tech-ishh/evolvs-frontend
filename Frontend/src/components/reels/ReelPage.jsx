@@ -16,6 +16,7 @@ import { attachReactionData, getPostLearned } from '../../services/reactionTotal
 import SkillLoader from '../shared/SkillLoader.jsx';
 import { usePostReactions } from '../hooks/usePostReactions.js';
 import ConnectButton from '../shared/ConnectButton.jsx';
+import { videoSrc, videoPoster, mergeById } from '../../utils/media.js';
 import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 import "../reels/ReelPage.css";
 
@@ -99,10 +100,22 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
     onTouchCancel: endPress,
     onContextMenu: (e) => e.preventDefault(),
   });
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    const el = itemRef.current;
+    if (!el) return undefined;
+    const io = new IntersectionObserver(
+      ([e]) => setNear(e.isIntersecting),
+      { root: el.parentElement, rootMargin: '100% 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // Auto-play only when this item is mostly visible (videos only)
   useEffect(() => {
-    if (!video) return undefined;
+    if (!video || !near) return undefined;
     const el = itemRef.current;
     const v = videoRef.current;
     if (!el || !v) return undefined;
@@ -121,7 +134,7 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [video]);
+  }, [video, near]);
 
   const togglePlay = () => {
     const v = videoRef.current;
@@ -133,7 +146,9 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
   const displayName =
     creator.name || creator.username || (creator.id ? `User ${creator.id}` : 'EVOLV member');
   const initial = displayName[0].toUpperCase();
-  const backdropSrc = video ? post.media.poster : post.media.src;
+  const backdropSrc = video
+    ? post.media.poster || videoPoster(post.media.src)
+    : post.media.src;
   const me = authService.getCurrentUser();
   const myId = me?.id ?? me?.userId ?? me?._id;
   const isOwn = String(creator.id) === String(myId);
@@ -158,13 +173,17 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
           {video ? (
             <video
               ref={videoRef}
-              src={post.media.src}
-              poster={post.media.poster}
+              src={near ? videoSrc(post.media.src) : undefined}
+              poster={post.media.poster || videoPoster(post.media.src)}
+              preload={near ? 'auto' : 'none'}
+              onError={(e) => {
+                const v = e.currentTarget;
+                if (near && v.src !== post.media.src) v.src = post.media.src;
+              }}
               className={`rl-video ${isLandscape ? 'rl-video--landscape' : ''}`}
               loop
               playsInline
               muted={muted}
-              preload="metadata"
               onLoadedMetadata={(e) => {
                 const v = e.currentTarget;
                 setIsLandscape(v.videoWidth > v.videoHeight);
@@ -365,18 +384,18 @@ export default function ReelsPage() {
           };
         }
 
-        const withCreators = await homePostService.resolveCreatorNames(
-          await enrichCreators(list)
-        );
+        if (cancelled) return;
+        cursorRef.current = pg.nextCursor;
+        hasMoreRef.current = pg.hasMore;
+        setHasMore(pg.hasMore);
+        setPosts(list);
+        setLoading(false); // pehla posts batavo
+
+        const withCreators = await homePostService.resolveCreatorNames(await enrichCreators(list));
         const withReactions = await attachReactionData(withCreators);
         const withCounts = await homePostService.attachCommentCounts(withReactions);
+        if (!cancelled) setPosts((prev) => mergeById(prev, withCounts));
 
-        if (!cancelled) {
-          cursorRef.current = pg.nextCursor;
-          hasMoreRef.current = pg.hasMore;
-          setHasMore(pg.hasMore);
-          setPosts(withCounts);
-        }
       } catch (err) {
         console.error('[Reels] load more failed:', err);
         loadErrorRef.current = true; // stop endless retry on repeated failure

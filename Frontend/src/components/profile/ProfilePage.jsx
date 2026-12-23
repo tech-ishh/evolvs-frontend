@@ -74,6 +74,7 @@ import { buildProfileShareUrl } from '../../utils/shareLink.js';
 import { formatGender } from '../../services/userProfileService.js';
 import InfoTip from '../info/InfoTip.jsx';
 import { usePostReactions } from '../hooks/usePostReactions.js';
+import { imageSrc, videoPoster, mergeById } from '../../utils/media.js';
 
 function openMyPost(postId, tab) {
   const filterMap = { images: 'image', reels: 'video', all: 'all', };
@@ -427,22 +428,15 @@ function GridItem({ post }) {
           </p>
         </div>
       ) : hasSrc ? (
-        isVideo ? (
-          <video
-            src={post.media?.poster ? mediaSrc : `${mediaSrc}#t=0.5`}
-            poster={post.media?.poster || undefined}
-            preload="metadata"
-            muted
-            playsInline
-            disablePictureInPicture
-          />
-        ) : (
-          <img
-            src={mediaSrc}
-            alt={post.caption || 'Post image'}
-            loading="lazy"
-          />
-        )
+        <img
+          src={isVideo
+            ? post.media.poster || videoPoster(mediaSrc, 400)
+            : imageSrc(mediaSrc, 400)}
+          alt={post.caption || 'Post'}
+          loading="lazy"
+          decoding="async"
+          style={{ background: '#eee9f7' }}
+        />
       ) : (
         <div className="pp-grid-placeholder">
           <span className="pp-grid-placeholder-icon">
@@ -2057,6 +2051,8 @@ export default function ProfilePage() {
 
     try {
       const myPosts = await homePostService.getMyPosts(authUserId);
+      setPosts(myPosts);
+      setPostsLoading(false); // posts turant dekhase
 
       // Fetch live reaction counts for the user's posts in parallel to get verified backend counts
       const enrichedPosts = await Promise.all(
@@ -2090,7 +2086,7 @@ export default function ProfilePage() {
         })
       );
 
-      setPosts(enrichedPosts);
+      setPosts((prev) => mergeById(prev, enrichedPosts));
     } catch (err) {
       console.error("[ProfilePage] Failed to load posts:", err);
       setPosts([]);
