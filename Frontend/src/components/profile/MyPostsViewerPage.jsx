@@ -7,18 +7,13 @@ import { authService } from '../../services/authService.js';
 import { homePostService } from '../../services/homePostService.js';
 import { getProfile } from '../../services/getProfile.js';
 import { navigate } from '../../utils/navigate.js';
-import {
-    getPostReactions,
-    getPostLearned,
-    normaliseReactions,
-    getCachedFlags,
-} from '../../services/reactionTotals.js';
 import CommentPanel from '../shared/CommentPanel.jsx';
 import ShareSheet from '../shared/ShareSheet.jsx';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import { usePostReactions } from '../hooks/usePostReactions.js';
 import { enrichPost } from '../../utils/enrichPost.js';
 import { mergeById, videoSrc, videoPoster } from '../../utils/media.js';
+import SkillLoader from '../shared/SkillLoader.jsx';
 import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 
 const fmt = (n = 0) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n));
@@ -418,7 +413,7 @@ export default function MyPostsViewerPage() {
 
             <div className="mv-scroll" ref={scrollRef}>
                 {loading ? (
-                    <div className="mv-empty">Loading…</div>
+                    <div className="mv-empty"><SkillLoader label="Loading your posts..." /></div>
                 ) : posts.length === 0 ? (
                     <div className="mv-empty">You have no image, video or document posts yet.</div>
                 ) : visible.length === 0 ? (

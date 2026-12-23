@@ -11,14 +11,9 @@ import ShareSheet from '../shared/ShareSheet.jsx';
 import DoubleTapArea from '../shared/DoubleTapArea.jsx';
 import { usePostReactions } from '../hooks/usePostReactions.js';
 import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
-import {
-  getPostReactions,
-  getPostLearned,
-  normaliseReactions,
-  getCachedFlags,
-} from '../../services/reactionTotals.js';
 import { enrichPost } from '../../utils/enrichPost.js';
 import { mergeById, videoSrc, videoPoster } from '../../utils/media.js';
+import SkillLoader from '../shared/SkillLoader.jsx';
 
 const fmt = (n = 0) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n));
 const isViewable = (p) => ['image', 'video'].includes(p?.media?.type) && p?.media?.src;
@@ -208,6 +203,7 @@ export default function MyPostFullScreenPage() {
 .fs-video-lift .fs-actions { bottom:90px; }
 
         .fs-msg { color:#cfc8e0; font-size:15px; }
+        .fs-msg .sl-label { color:#cfc8e0; }
         .fs-modal { position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.65);
           display:flex; align-items:center; justify-content:center; padding:20px; }
         .fs-modal-box { width:100%; max-width:340px; background:#fff; color:#17102b; border-radius:16px; padding:22px; text-align:center; }
@@ -248,7 +244,7 @@ export default function MyPostFullScreenPage() {
       </div>
 
       {loading ? (
-        <p className="fs-msg">Loading…</p>
+        <div className="fs-msg"><SkillLoader label="Loading..." /></div>
       ) : !post ? (
         <p className="fs-msg">No images or videos to show.</p>
       ) : (

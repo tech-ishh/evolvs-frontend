@@ -8,6 +8,7 @@ import './Userprofilepage.css';
 import { navigate as go } from '../../utils/navigate.js';
 import { useConnections } from '../hooks/useConnections.js';
 import SkillLoader from '../shared/SkillLoader.jsx';
+import { imageSrc, videoPoster } from '../../utils/media.js';
 
 function getUserIdFromPath() {
   const parts = window.location.pathname.split('/').filter(Boolean);
@@ -37,6 +38,26 @@ function SkillGroup({ title, items }) {
     </div>
   );
 }
+function Thumb({ src, eager }) {
+  const [state, setState] = useState(src ? 'loading' : 'error');
+
+  return (
+    <span className={`up-thumb ${state === 'loading' ? 'is-loading' : ''}`}>
+      {state === 'error' ? (
+        <Film size={24} aria-hidden="true" />
+      ) : (
+        <img
+          src={src}
+          alt=""
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          onLoad={() => setState('done')}
+          onError={() => setState('error')}
+        />
+      )}
+    </span>
+  );
+}
 
 export default function UserProfilePage() {
   const authUser = authService.getCurrentUser();
@@ -45,6 +66,7 @@ export default function UserProfilePage() {
   const [userId, setUserId] = useState(getUserIdFromPath());
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
+  const [postsLoading, setPostsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('posts');
@@ -77,12 +99,40 @@ export default function UserProfilePage() {
     let cancelled = false;
     setLoading(true);
     setError('');
+    setProfile(null);
+    setPosts([]);
+    setPostsLoading(true);
+    setOrgs({});
 
     (async () => {
       try {
-        const [profRes, rawPosts, connCount, details, college, school] = await Promise.all([
+        // Posts alag load thay, profile ene rokay nahi
+        const postsPromise = userProfileService
+          .getUserPosts(userId)
+          .then((raw) =>
+            raw
+              .map((p) =>
+                homePostService._normalisePost({
+                  ...p,
+                  userId: p.userId ?? userId,
+                  user: p.user ? { ...p.user, id: p.user.id ?? p.userId ?? userId } : { id: userId },
+                })
+              )
+              .map((p) => ({
+                ...p,
+                creator: { ...(p.creator || {}), id: p.creator?.id ?? userId },
+              }))
+          )
+          .catch(() => []);
+
+        postsPromise.then((list) => {
+          if (cancelled) return;
+          setPosts(list);
+          setPostsLoading(false);
+        });
+
+        const [profRes, connCount, details, college, school] = await Promise.all([
           userProfileService.getUserProfile(userId).catch(() => null),
-          userProfileService.getUserPosts(userId).catch(() => []),
           userProfileService.getConnectionsCount(userId).catch(() => null),
           userProfileService.getProfileDetails(userId).catch(() => null),
           profileService.getUserCollege(userId).catch(() => null),
@@ -90,21 +140,9 @@ export default function UserProfilePage() {
         ]);
         if (cancelled) return;
 
-        // Posts from /api/posts/profile/:id.
-        const userPosts = rawPosts
-          .map((p) =>
-            homePostService._normalisePost({
-              ...p,
-              userId: p.userId ?? userId,
-              user: p.user ? { ...p.user, id: p.user.id ?? p.userId ?? userId } : { id: userId },
-            })
-          )
-          .map((p) => ({
-            ...p,
-            creator: { ...(p.creator || {}), id: p.creator?.id ?? userId },
-          }));
-
-        const c = userPosts[0]?.creator;
+        // Profile API fail thay to j posts ni raah jovi
+        const c = profRes ? null : (await postsPromise)[0]?.creator;
+        if (cancelled) return;
         const base =
           profRes ??
           (c
@@ -139,7 +177,6 @@ export default function UserProfilePage() {
           skills: allSkills,
         };
         setProfile(prof);
-        setPosts(userPosts);
 
         // identity orgs (needs that user's userIdentityId)
         const uid = details?.userIdentityId ?? details?.primaryIdentityId; // ⚠️ see note below
@@ -244,7 +281,7 @@ export default function UserProfilePage() {
             <section className="up-top">
               <Avatar src={profile.avatar} name={profile.name} size={90} />
               <div className="up-stats">
-                <div><strong>{posts.length}</strong><span>Posts</span></div>
+                <div><strong>{postsLoading ? '–' : posts.length}</strong><span>Posts</span></div>
                 <div
                   role="button"
                   tabIndex={0}
@@ -345,41 +382,45 @@ export default function UserProfilePage() {
 
             {/* Grid */}
             <div className="up-grid">
-              {shownPosts.map((p) => (
-                <button key={p.id} type="button" className="up-tile" onClick={() => openPost(p)}>
-                  {p.media?.type === 'video' ? (
-                    <>
-                      <video src={p.media.src} poster={p.media.poster} muted playsInline preload="metadata" />
-                      <span className="up-tile-badge"><Play size={12} fill="currentColor" /></span>
-                    </>
-                  ) : p.media?.type === 'image' && p.media.src ? (
-                    <img src={p.media.src} alt="" loading="lazy" />
-                  ) : p.media?.type === 'document' ? (
-                    <div className="up-tile-doc">
-                      <FileText size={26} />
-                      <span
-                        className="up-tile-doc-view"
-                        style={{
-                          fontSize: "10px",
-                          fontWeight: 700,
-                          padding: "3px 10px",
-                          borderRadius: "999px",
-                          background: "#aa45f5",
-                          color: "#fff",
-                        }}
-                      >
-                        View
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="up-tile-text">
-                      <FileText size={18} />
-                      <span>{p.caption || 'Post'}</span>
-                    </div>
-                  )}
-                </button>
-              ))}
-              {shownPosts.length === 0 && <p className="up-note">No posts yet.</p>}
+              {shownPosts.map((p, i) => {
+                const type = p.media?.type;
+                const src = p.media?.src;
+
+                return (
+                  <button key={p.id} type="button" className="up-tile" onClick={() => openPost(p)}>
+                    {type === 'video' ? (
+                      <>
+                        {/* <video> nahi, fakt poster image */}
+                        <Thumb
+                          key={src}
+                          src={p.media.poster || (src ? videoPoster(src, 400) : '')}
+                          eager={i < 9}
+                        />
+                        <span className="up-tile-badge"><Play size={12} fill="currentColor" /></span>
+                      </>
+                    ) : type === 'image' && src ? (
+                      <Thumb key={src} src={imageSrc(src, 400)} eager={i < 9} />
+                    ) : type === 'document' ? (
+                      <div className="up-tile-doc">
+                        <FileText size={26} />
+                        <span
+                          className="up-tile-doc-view"
+                          style={{ fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: '#aa45f5', color: '#fff' }}
+                        >
+                          View
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="up-tile-text">
+                        <FileText size={18} />
+                        <span>{p.caption || 'Post'}</span>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+              {postsLoading && <SkillLoader size="sm" label="Loading posts..." />}
+              {!postsLoading && shownPosts.length === 0 && <p className="up-note">No posts yet.</p>}
             </div>
           </>
         )}

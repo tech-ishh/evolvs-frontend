@@ -75,6 +75,8 @@ import { formatGender } from '../../services/userProfileService.js';
 import InfoTip from '../info/InfoTip.jsx';
 import { usePostReactions } from '../hooks/usePostReactions.js';
 import { imageSrc, videoPoster, mergeById } from '../../utils/media.js';
+import SkillLoader from '../shared/SkillLoader.jsx';
+import MediaThumb from '../shared/MediaThumb.jsx';
 
 function openMyPost(postId, tab) {
   const filterMap = { images: 'image', reels: 'video', all: 'all', };
@@ -428,14 +430,12 @@ function GridItem({ post }) {
           </p>
         </div>
       ) : hasSrc ? (
-        <img
+        <MediaThumb
+          key={mediaSrc}
           src={isVideo
             ? post.media.poster || videoPoster(mediaSrc, 400)
             : imageSrc(mediaSrc, 400)}
           alt={post.caption || 'Post'}
-          loading="lazy"
-          decoding="async"
-          style={{ background: '#eee9f7' }}
         />
       ) : (
         <div className="pp-grid-placeholder">
@@ -2360,61 +2360,7 @@ export default function ProfilePage() {
         {/* Content */}
         <div className="pp-content">
           {profileLoading ? (
-            <div>
-              <div className="pp-hero-card">
-                <div
-                  className="pp-skeleton pp-skeleton-hero"
-                  style={{ borderRadius: '20px 20px 0 0' }}
-                />
-                <div style={{ padding: '0 28px 24px' }}>
-                  <div
-                    style={{
-                      marginTop: -44,
-                      marginBottom: 16,
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-end',
-                    }}
-                  >
-                    <div
-                      className="pp-skeleton"
-                      style={{
-                        width: 90,
-                        height: 90,
-                        borderRadius: '50%',
-                        border: '4px solid #fff',
-                      }}
-                    />
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <div
-                        className="pp-skeleton"
-                        style={{ width: 80, height: 36, borderRadius: 10 }}
-                      />
-                      <div
-                        className="pp-skeleton"
-                        style={{ width: 36, height: 36, borderRadius: 10 }}
-                      />
-                    </div>
-                  </div>
-                  <div
-                    className="pp-skeleton"
-                    style={{ width: 200, height: 24, marginBottom: 8 }}
-                  />
-                  <div
-                    className="pp-skeleton"
-                    style={{ width: 120, height: 16, marginBottom: 12 }}
-                  />
-                  <div
-                    className="pp-skeleton"
-                    style={{ width: '80%', height: 14, marginBottom: 6 }}
-                  />
-                  <div
-                    className="pp-skeleton"
-                    style={{ width: '60%', height: 14 }}
-                  />
-                </div>
-              </div>
-            </div>
+            <SkillLoader label="Loading profile..." />
           ) : (
             <>
               <ProfileHero
@@ -2434,17 +2380,7 @@ export default function ProfilePage() {
               <SkillsCard skills={skills} onEditSkills={handleOpenSkillsModal} />
 
               {postsLoading ? (
-                <div className="pp-content-card" aria-busy="true">
-                  <div style={{ padding: 20, display: 'flex', gap: 12 }}>
-                    {[1, 2, 3].map((i) => (
-                      <div
-                        key={i}
-                        className="pp-skeleton"
-                        style={{ flex: 1, aspectRatio: '1', borderRadius: 12 }}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <SkillLoader label="Loading posts..." />
               ) : (
                 <ContentSection
                   posts={posts}

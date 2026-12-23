@@ -28,6 +28,27 @@
   margin-bottom: 16px;
   margin-top: 10px;
 }
+.up-tile { position: relative; aspect-ratio: 1 / 1; overflow: hidden; }
+
+.up-thumb {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #efeaf7;
+  color: #8b7aa3;
+}
+.up-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.up-thumb.is-loading {
+  background: linear-gradient(90deg, #efeaf7 25%, #f7f4fb 50%, #efeaf7 75%);
+  background-size: 200% 100%;
+  animation: up-shimmer 1.2s linear infinite;
+}
+@keyframes up-shimmer { to { background-position: -200% 0; } }
+
+.up-tile-badge { z-index: 1; }
 
 .up-skill { padding: 4px 10px; border-radius: 20px; background: rgba(170,69,245,.1); color: #aa45f5; font-size: 12px; font-weight: 600; }
 

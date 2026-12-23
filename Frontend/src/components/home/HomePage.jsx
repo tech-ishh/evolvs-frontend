@@ -3305,12 +3305,12 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
   const loadingMoreRef = useRef(false);
   const feedContextRef = useRef({ currentUserId: null, profileData: null });
 
-
-
-  const handleCommentCountSync = useCallback((postId, count) => {
-    setPosts(prev => prev.map(p =>
-      String(p.id) !== String(postId) ? p : { ...p, comments: count }
-    ));
+  const handleCommentCountSync = useCallback((postId, total) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        String(p.id) === String(postId) ? { ...p, comments: total } : p
+      )
+    );
   }, []);
 
   // ── Turn raw backend posts into UI posts (used for page 1 AND next pages) ──
@@ -3720,29 +3720,27 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
 
     const offComments = socketService.onCommentUpdatesBatch((batch) => {
       if (!Array.isArray(batch) || batch.length === 0) return;
-      console.log('[HomeFeed] comment-updates-batch received:', batch.length, 'update(s)');
 
-      setPosts(prev => {
-        let changed = false;
-        const next = prev.map(post => {
-          const updates = batch.filter(u => String(u.postId) === String(post.id));
-          if (updates.length === 0) return post;
+      const ids = [...new Set(batch.map((u) => String(u.postId)))];
 
-          let updatedPost = { ...post };
-          updates.forEach(u => {
-            // If backend sends authoritative count, use it directly
-            if (typeof u.count === 'number') {
-              updatedPost.comments = u.count;
-            } else if (u.action === 'created') {
-              updatedPost.comments = Math.max(0, (updatedPost.comments ?? 0) + 1);
-            } else if (u.action === 'deleted') {
-              updatedPost.comments = Math.max(0, (updatedPost.comments ?? 0) - 1);
-            }
-          });
-          changed = true;
-          return updatedPost;
-        });
-        return changed ? next : prev;
+      ids.forEach(async (id) => {
+        const post = postsRef.current.find((p) => String(p.id) === id);
+        if (!post) return;
+
+        // backend count mokle to e, nahi to farithi fetch karo (+1/-1 nahi)
+        const latest = batch
+          .filter((u) => String(u.postId) === id && typeof u.count === 'number')
+          .pop();
+
+        try {
+          const total = latest
+            ? latest.count
+            : (await homePostService.attachCommentCounts([post]))[0]?.comments;
+
+          if (typeof total === 'number') handleCommentCountSync(id, total);
+        } catch (err) {
+          console.warn('[HomeFeed] comment count refresh failed:', err);
+        }
       });
     });
 
@@ -3897,13 +3895,14 @@ function HomeFeed({ user, onOpenSidebar, onOpenRightSidebar }) {
       {/* Comment panel — rendered at feed level so it overlays the page */}
       {openCommentPostId && (
         <Suspense fallback={null}>
-          <CommentPanel
-            postId={openCommentPostId}
-            currentUser={user}
-            onClose={() => setOpenCommentPostId(null)}
-            onCountChange={handleCommentCountChange}
-            onCountSync={handleCommentCountSync}
-          />
+          {openCommentPostId && (
+            <CommentPanel
+              postId={openCommentPostId}
+              currentUser={user}
+              onClose={() => setOpenCommentPostId(null)}
+              onCountSync={handleCommentCountSync}
+            />
+          )}
         </Suspense>
       )}
 
