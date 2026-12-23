@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { adminService } from '../../services/adminService.js';
+import { useCallback } from 'react';
+import { useApiLogsSocket } from '../hooks/useApiLogsSocket.js';
 
 const PAGE_SIZE = 10;
 
@@ -127,6 +129,35 @@ export default function ApiLogsSection({ period, from, to, exportRef, highlightI
     ? JSON.stringify([debouncedQ, method, status, who, sort, period, from, to])
     : '';
 
+  const handleNewLog = useCallback((log) => {
+    setRows((prev) => {
+      // Prevent duplicate logs
+      if (prev.some((item) => String(item.id) === String(log.id))) {
+        return prev;
+      }
+
+      // Add new logs only on the first page
+      if (page === 1) {
+        return [log, ...prev].slice(0, PAGE_SIZE);
+      }
+
+      return prev;
+    });
+
+    // Update total records count
+    setPagination((prev) => ({
+      ...prev,
+      total: prev.total + 1,
+    }));
+
+    // Refresh current page if user is not on page 1
+    if (page !== 1) {
+      setReloadKey((prev) => prev + 1);
+    }
+  }, [page]);
+
+  const socketStatus = useApiLogsSocket(handleNewLog);
+
   // Fetch one page from the API
   useEffect(() => {
     let cancelled = false;
@@ -238,7 +269,24 @@ export default function ApiLogsSection({ period, from, to, exportRef, highlightI
 
       <div className="perf-sec-head" style={{ marginBottom: 0 }}>
         <h2 className="perf-h2">
-          API Request Logs <span className="perf-count">{total.toLocaleString()} records</span>
+          API Request Logs
+
+          <span className="perf-count">
+            {total.toLocaleString()} records
+          </span>
+
+          <span style={{
+            marginLeft: '12px',
+            fontSize: '12px',
+            fontWeight: 600,
+            color: socketStatus === 'live' ? '#16A34A' : '#DC2626'
+          }}>
+            {socketStatus === 'live'
+              ? '🟢 Live'
+              : socketStatus === 'connecting'
+                ? '🟡 Connecting...'
+                : '🔴 Offline'}
+          </span>
         </h2>
         <p className="perf-desc" style={{ margin: 0 }}>Every request handled by the backend, with status and response time.</p>
       </div>

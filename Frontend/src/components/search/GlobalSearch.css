@@ -22,3 +22,14 @@
 .gs-connect.on{background:#fff;color:#aa45f5}
 .gs-back{display:flex;align-items:center;gap:6px;padding:8px;border:0;background:none;color:#8a2fd6;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .gs-bar input::-webkit-search-cancel-button{display:none}
+/* Tablet + desktop: dropdown search box karta pohdu */
+@media (min-width: 768px) {
+  .gs:not(.gs-inline) .gs-panel {
+    right: auto;
+    width: max(100%, 360px);
+  }
+
+  .gs:not(.gs-inline) .gs-tabs button {
+    flex-shrink: 0;
+  }
+}

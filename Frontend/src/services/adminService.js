@@ -259,7 +259,7 @@ export const adminService = {
       return null;
     }
   },
-
+    getToken: () => getToken(),
   logout() {
     clearAdminSession();
     navigate('/admin/login')

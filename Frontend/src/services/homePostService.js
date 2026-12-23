@@ -748,30 +748,36 @@ export const homePostService = {
  * GET /api/posts/learning/recently-learned
  * Response: { success, totalPosts, data: [...] }
  */
-  async getRecentlyLearned() {
+    async getRecentlyLearned() {
     const result = await request('/api/posts/learning/recently-learned', { method: 'GET' });
     const list = Array.isArray(result?.data) ? result.data : [];
 
-    return list.map((item, index) => {
-      const post = item.post ?? item;
-      return {
-        id: item.postId ?? post.id ?? item.id ?? index,
-        topic:
-          item.skillName ??
-          item.skill?.name ??
-          post.skillName ??
-          post.title ??
-          post.caption ??
-          'Learned post',
-        learnedAt:
-          item.learnedAt ??
-          item.createdAt ??
-          item.updatedAt ??
-          post.publishedAt ??
-          post.createdAt ??
-          null,
-      };
-    });
+    return list
+      .map((item) => {
+        const post = item.post ?? item;
+        const media = post.media?.[0];
+        const skill =
+          item.skillName ?? item.skill?.name ??
+          post.skills?.[0]?.skillName ?? post.skillName ?? '';
+        return {
+          id: item.postId ?? post.id,
+          topic: post.title || post.caption || skill || 'Learned post',
+          skill,
+          type: String(media?.mediaType ?? post.postType ?? '').toUpperCase(),
+          url: media?.mediaUrl ?? '',
+          poster: media?.thumbnailUrl ?? '',
+          learnedAt:
+            item.learnedAt ?? item.createdAt ?? post.publishedAt ?? post.createdAt ?? null,
+        };
+      })
+      .filter((item) => item.id != null);
+  },
+
+  // GET /api/posts/learning/recently-learned/:postId
+  async getLearnedPost(postId) {
+    const result = await request(`/api/posts/learning/recently-learned/${postId}`, { method: 'GET' });
+    if (!result?.data) throw new Error('Post not found.');
+    return result.data;
   },
 
   /**
