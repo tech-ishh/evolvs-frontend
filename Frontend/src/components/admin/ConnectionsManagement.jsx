@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
+import { useAdminLive } from '../hooks/useAdminLive.js';
 
 const styles = `
   .adm-conn-root { color: #F0EBF8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
@@ -48,10 +49,9 @@ export default function ConnectionsManagement() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    adminService.getConnectionStats()
-      .then((res) => { setData(res); setLoading(false); })
-      .catch((ex) => { setError(ex.message || 'Failed to load connection data.'); setLoading(false); });
+    adminService.getConnectionStats().then((r) => { setData(r); setLoading(false); });
   }, []);
+  useAdminLive(() => adminService.getConnectionStats().then((r) => r && setData(r)));
 
   const raw = data?.data ?? data;
 
@@ -64,8 +64,8 @@ export default function ConnectionsManagement() {
   const recentConnections = Array.isArray(raw?.recent)
     ? raw.recent
     : Array.isArray(raw?.connections)
-    ? raw.connections.slice(0, 10)
-    : [];
+      ? raw.connections.slice(0, 10)
+      : [];
 
   return (
     <AdminProtectedRoute>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
+import { useAdminLive } from '../hooks/useAdminLive.js';
 
 const styles = `
   .adm-um-root { color: #F0EBF8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
@@ -350,8 +351,8 @@ export default function UsersManagement() {
   const [allUsers, setAllUsers] = useState([]);
   const [identityFilter, setIdentityFilter] = useState('');
 
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
+const fetchUsers = useCallback(async (silent) => {  
+  if (silent !== true) setLoading(true);    
     setError('');
     try {
       const res = await adminService.getUsers({ page: 1, limit: 100 });
@@ -362,8 +363,8 @@ export default function UsersManagement() {
       setLoading(false);
     }
   }, []);
-
-  useEffect(() => { fetchUsers(); }, [fetchUsers]);
+  useEffect(() => { fetchUsers(); }, [fetchUsers]); 
+  useAdminLive(() => fetchUsers(true));
 
   // ---- client-side filter + pagination ----
   const q = search.trim().toLowerCase();

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
+import { useAdminLive } from '../hooks/useAdminLive.js';
 
 const styles = `
   .adm-an-root { color: #F0EBF8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
@@ -103,9 +104,11 @@ export default function Analytics() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
-    adminService.getAnalytics(period).then((r) => { setData(r); setLoading(false); }).catch(() => { setData(null); setLoading(false); });
-  }, [period]);
+  setLoading(true);
+  adminService.getAnalytics(period).then((r) => { setData(r); setLoading(false); });
+}, [period]);
+useAdminLive(() => adminService.getAnalytics(period).then((r) => r && setData(r)));
+
 
   const chartData = parseAnalytics(data, period);
   const topStats = extractTopStats(data);

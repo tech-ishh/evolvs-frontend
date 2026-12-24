@@ -4,6 +4,7 @@ import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import ApiLogsSection from './ApiLogsSection.jsx';
 import { adminService } from '../../services/adminService.js';
+import { useAdminLive } from '../hooks/useAdminLive.js';
 
 /* ───────────────────────── MOCK DATA (remove when API is ready) ───────────────────────── */
 
@@ -419,12 +420,13 @@ export default function Performance() {
   const [loading, setLoading] = useState(true);
   const highlightId = new URLSearchParams(window.location.search).get('logId');
 
-    const load = async () => {
-    setLoading(true);
+    const load = async (silent) => {
+      if (silent !== true) setLoading(true);
     const base = buildMock(period, range);
     try {
       const params = { period, ...(period === 'custom' ? { from, to } : {}) };
       const res = await adminService.getPerformanceOverview(params);
+      if (silent === true && !res) return;
       setData(applyOverview(base, res?.data));
     } catch (err) {
       console.error('Performance load failed, using mock data:', err);

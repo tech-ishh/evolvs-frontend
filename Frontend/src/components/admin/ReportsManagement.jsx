@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
+import { useAdminLive } from '../hooks/useAdminLive.js';
 
 const styles = `
   .adm-rm-root { color: #F0EBF8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
@@ -150,8 +151,8 @@ export default function ReportsManagement() {
   const [total, setTotal] = useState(0);
   const [selectedReport, setSelectedReport] = useState(null);
 
-  const fetchReports = useCallback(async () => {
-    setLoading(true);
+  const fetchReports = useCallback(async (silent) => {
+    if (silent !== true) setLoading(true);
     setError('');
     try {
       const params = { page, limit: PAGE_SIZE };
@@ -165,8 +166,8 @@ export default function ReportsManagement() {
       setLoading(false);
     }
   }, [page, statusFilter]);
-
-  useEffect(() => { fetchReports(); }, [fetchReports]);
+  useEffect(() => { fetchReports(); }, [fetchReports]); 
+  useAdminLive(() => fetchReports(true));
 
   const handleResolve = async (id) => {
     await adminService.resolveReport(id);

@@ -4,6 +4,8 @@ import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
 import { navigate } from '../../utils/navigate.js';
+import { useAdminLive } from '../hooks/useAdminLive.js';
+
 const styles = `
   .adm-notif-root { color: #F0EBF8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   .adm-notif-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
@@ -94,24 +96,25 @@ export default function Notifications() {
   const [seenIds, setSeenIds] = useState(getSeen());
 
   const loadErrors = useCallback(async () => {
-    const res = await adminService.getErrorNotifications();
-    setErrorNotifs(extractNotifs(res));
-    setLoadingErrors(false);
+  const res = await adminService.getErrorNotifications();
+  if (res) setErrorNotifs(extractNotifs(res));
+  setLoadingErrors(false);
+}, []);
+
+  const loadSent = useCallback(async () => {
+    const r = await adminService.getNotifications({ limit: 20 });
+    if (r) setNotifs(extractNotifs(r));
+    setLoadingNotifs(false);
   }, []);
 
-  useEffect(() => {
-    adminService.getNotifications({ limit: 20 })
-      .then((res) => { setNotifs(extractNotifs(res)); setLoadingNotifs(false); })
-      .catch(() => setLoadingNotifs(false));
-  }, []);
+  useEffect(() => { loadErrors(); loadSent(); }, [loadErrors, loadSent]);
 
-  // NEW: load errors + auto refresh every 30 sec
-  useEffect(() => {
-    loadErrors();
-    const timer = setInterval(loadErrors, 30000);
-    return () => clearInterval(timer);
-  }, [loadErrors]);
-
+  useAdminLive(
+    () => { loadErrors(); loadSent(); },
+    (log) =>
+      !(log.method === 'GET' && String(log.endpoint).includes('/notifications')) &&
+      (log.statusCode >= 400 || log.method === 'POST')
+  );
   // NEW: click -> mark as seen -> go to logs page
   const handleErrorClick = (n) => {
     const updated = Array.from(new Set([...seenIds, n.id]));
@@ -185,7 +188,7 @@ export default function Notifications() {
                   ) : (
                     <>
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                        <line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" />
                       </svg>
                       Send Notification
                     </>

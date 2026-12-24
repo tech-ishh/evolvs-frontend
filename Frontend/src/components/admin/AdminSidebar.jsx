@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { adminService } from '../../services/adminService.js';
 import { navigate } from '../../utils/navigate.js';
+import { useAdminLive } from '../hooks/useAdminLive.js';
 
 const styles = `
   .adm-sb-root {
@@ -388,6 +389,8 @@ export default function AdminSidebar({ currentRoute, onNavigate, isOpen, onClose
   useEffect(() => {
     adminService.getPendingReportsCount().then(setPendingReports);
   }, []);
+
+  useAdminLive(() => adminService.getPendingReportsCount().then(setPendingReports));
 
 
   // track screen size

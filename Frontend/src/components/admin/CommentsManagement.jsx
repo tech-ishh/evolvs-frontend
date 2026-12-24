@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
+import { useAdminLive } from '../hooks/useAdminLive.js';
 
 const styles = `
   .adm-cm-root { color: #F0EBF8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
@@ -60,8 +61,8 @@ export default function CommentsManagement() {
   const [total, setTotal] = useState(0);
   const [deletingId, setDeletingId] = useState(null);
 
-  const fetchComments = useCallback(async () => {
-    setLoading(true);
+  const fetchComments = useCallback(async (silent) => {
+    if (silent !== true) setLoading(true);
     setError('');
     try {
       const params = { page, limit: PAGE_SIZE };
@@ -77,6 +78,7 @@ export default function CommentsManagement() {
   }, [page, search]);
 
   useEffect(() => { fetchComments(); }, [fetchComments]);
+  useAdminLive(() => fetchComments(true));
 
   const handleDelete = async (id) => {
     if (!window.confirm('Remove this comment? This cannot be undone.')) return;

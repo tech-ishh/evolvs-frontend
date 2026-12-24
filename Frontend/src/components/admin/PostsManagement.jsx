@@ -3,6 +3,7 @@ import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
 import { Heart, Sparkles, CircleCheck } from 'lucide-react';
+import { useAdminLive } from '../hooks/useAdminLive.js';
 
 const baseStyles = `
   .adm-pm-root { color: #F0EBF8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
@@ -287,8 +288,8 @@ export default function PostsManagement() {
   const [allPosts, setAllPosts] = useState([]);
   const [typeFilter, setTypeFilter] = useState('');
 
-  const fetchPosts = useCallback(async () => {
-    setLoading(true);
+const fetchPosts = useCallback(async (silent) => {  
+    if (silent !== true) setLoading(true);          
     setError('');
     try {
       // the API pages at 100, so loop until there are no more pages
@@ -308,8 +309,8 @@ export default function PostsManagement() {
       setLoading(false);
     }
   }, []);
-
   useEffect(() => { fetchPosts(); }, [fetchPosts]);
+  useAdminLive(() => fetchPosts(true));
 
   const handleRemove = async (id) => {
     await adminService.deletePost(id);

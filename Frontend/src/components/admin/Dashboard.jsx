@@ -4,8 +4,9 @@ import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
 import { navigate } from '../../utils/navigate.js';
 import DashboardCharts from './DashboardCharts.jsx';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef,useCallback } from 'react';
 import { Heart, Sparkles, CircleCheck } from 'lucide-react';
+import { useAdminLive } from '../hooks/useAdminLive.js';
 
 const styles = `
 /* ===== DASHBOARD LIGHT THEME TEXT FIX ===== */
@@ -593,16 +594,22 @@ export default function Dashboard() {
   const [selectedPost, setSelectedPost] = useState(null);
   const [reactionSummary, setReactionSummary] = useState(null);
 
-  useEffect(() => {
-    adminService.getDashboardStats().then((r) => { setStats(r); setLoadingStats(false); });
-    adminService.getAnalytics('weekly').then(setAnalytics);
-    adminService.getReports({ limit: 5 }).then((r) => { setReports(r); setLoadingReports(false); }).catch(() => { setReports(null); setLoadingReports(false); });
-    adminService.getPostsBySkill().then(setSkillPosts);
-    adminService.getReactionSummary().then(setReactionSummary);
-    adminService.getUsersByIdentity().then(setIdentityUsers);
-    adminService.getLatestUsers().then((r) => { setUsers(r); setLoadingUsers(false); });
-    adminService.getLatestPosts().then((r) => { setPosts(r); setLoadingPosts(false); });
+  const loadDashboard = useCallback(() => {
+    const apply = (setter, done) => (r) => { if (r) setter(r); done?.(false); };
+
+    adminService.getDashboardStats().then(apply(setStats, setLoadingStats));
+    adminService.getAnalytics('weekly').then(apply(setAnalytics));
+    adminService.getReports({ limit: 5 }).then(apply(setReports, setLoadingReports))
+      .catch(() => setLoadingReports(false));
+    adminService.getPostsBySkill().then(apply(setSkillPosts));
+    adminService.getReactionSummary().then(apply(setReactionSummary));
+    adminService.getUsersByIdentity().then(apply(setIdentityUsers));
+    adminService.getLatestUsers().then(apply(setUsers, setLoadingUsers));
+    adminService.getLatestPosts().then(apply(setPosts, setLoadingPosts));
   }, []);
+
+  useEffect(() => { loadDashboard(); }, [loadDashboard]);
+  useAdminLive(loadDashboard);
 
   const s = extractStats(stats);
   const rs = reactionSummary?.data ?? reactionSummary ?? {};

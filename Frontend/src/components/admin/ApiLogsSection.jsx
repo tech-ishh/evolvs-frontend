@@ -145,7 +145,7 @@ export default function ApiLogsSection({ period, from, to, exportRef, highlightI
         ? prev
         : [log, ...prev].slice(0, PAGE_SIZE)
     );
-  }, [page]);
+  }, [page, q, method, status, who, sort, period, to]);
 
   const socketStatus = useApiLogsSocket(handleNewLog);
 
