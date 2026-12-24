@@ -279,3 +279,14 @@
   opacity: 0.6;
   cursor: default;
 }
+/* Desktop: full-height reel, square corners */
+@media (min-width: 768px) {
+  .rl-card {
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .rl-overlay { border-radius: 0; }
+  .rl-actions { bottom: 24px; }
+}

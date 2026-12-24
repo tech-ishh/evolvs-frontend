@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { X, Play, BookOpen, FileText, CheckCircle2, Heart, Sparkles } from 'lucide-react';
+import { Play, BookOpen, FileText } from 'lucide-react';
 import { homePostService } from '../../services/homePostService.js';
-import { videoSrc, videoPoster, imageSrc } from '../../utils/media.js';
+import { videoPoster, imageSrc } from '../../utils/media.js';
+import { navigate } from '../../utils/navigate.js';
 import './RecentlyLearned.css';
 
 function timeAgo(date) {
@@ -24,155 +24,107 @@ function Thumb({ type, url, poster }) {
   const Icon = type === 'DOCUMENT' ? FileText : BookOpen;
 
   return (
-    <span className="rl-thumb" aria-hidden="true">
+    <span className="rlc-thumb" aria-hidden="true">
       {src && !failed ? <img src={src} alt="" onError={() => setFailed(true)} /> : <Icon size={20} />}
-      {isVideo && <span className="rl-play"><Play size={10} fill="currentColor" /></span>}
+      {isVideo && <span className="rlc-play"><Play size={10} fill="currentColor" /></span>}
     </span>
   );
 }
 
-function PostModal({ state, onClose, onRetry }) {
-  const closeRef = useRef(null);
+// Full post from the API, converted to the same shape the Home feed uses
+async function loadPost(id) {
+  const raw = await homePostService.getLearnedPost(id);
+  return {
+    ...homePostService._normalisePost(raw),
+    learned: true,
+    learnedCount: Number(raw.learningCount ?? 0),
+  };
+}
 
-  useEffect(() => {
-    const previousFocus = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
-    closeRef.current?.focus();
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus?.();
-    };
-  }, [onClose]);
-
-  const { post, error } = state;
-  const media = [...(post?.media ?? [])].sort((a, b) => a.position - b.position);
-  const name = post?.user?.name || 'User';
-
-  // Portal: the sidebar has a transform, so a fixed popup inside it would be trapped
-  return createPortal(
-    <div className="rl-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="rl-modal" role="dialog" aria-modal="true" aria-label="Learned post">
-        <header className="rl-modal-head">
-          {post && (
-            <>
-              <span className="rl-avatar">
-                {post.user?.avatarUrl ? <img src={post.user.avatarUrl} alt="" /> : name[0].toUpperCase()}
-              </span>
-              <span className="rl-author">
-                <strong>{name}</strong>
-                <small>{timeAgo(post.publishedAt || post.createdAt)}</small>
-              </span>
-            </>
-          )}
-          <button ref={closeRef} type="button" className="rl-close" onClick={onClose} aria-label="Close">
-            <X size={18} />
-          </button>
-        </header>
-
-        {!post && !error && <p className="rl-status">Opening post...</p>}
-        {error && (
-          <div className="rl-status" role="alert">
-            <p>{error}</p>
-            <button type="button" className="rl-btn" onClick={onRetry}>Try again</button>
-          </div>
-        )}
-
-        {post && (
-          <div className="rl-modal-body">
-            {media.map((m) => {
-              if (m.mediaType === 'VIDEO') {
-                return (
-                  <video key={m.id} className="rl-media" src={videoSrc(m.mediaUrl)}
-                    poster={m.thumbnailUrl || videoPoster(m.mediaUrl)} controls autoPlay playsInline />
-                );
-              }
-              if (m.mediaType === 'IMAGE') {
-                return <img key={m.id} className="rl-media" src={imageSrc(m.mediaUrl)} alt={m.altText || 'Post'} />;
-              }
-              return (
-                <a key={m.id} className="rl-doc" href={m.mediaUrl} target="_blank" rel="noreferrer">
-                  <FileText size={20} /> Open document
-                </a>
-              );
-            })}
-
-            <div className="rl-info">
-              {post.title && <h3>{post.title}</h3>}
-              {(post.content || post.caption) && <p>{post.content || post.caption}</p>}
-              <div className="rl-chips">
-                {post.skills?.map((s) => <span key={s.skillId} className="rl-chip">{s.skillName}</span>)}
-              </div>
-              <div className="rl-stats">
-                <span title="Appreciated"><Heart size={15} /> {post.reactionCounts?.APPRECIATE ?? 0}</span>
-                <span title="Helpful"><Sparkles size={15} /> {post.reactionCounts?.HELPFUL ?? 0}</span>
-                <span className="rl-learned"><CheckCircle2 size={15} /> {post.learningCount ?? 0} learned</span>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>,
-    document.body
-  );
+function goTo(path, startKey, postId) {
+  sessionStorage.setItem(startKey, String(postId));
+  sessionStorage.setItem('evolv-reel-back', window.location.pathname || '/home');
+  navigate(path);
+  window.dispatchEvent(new Event('navigated'));
 }
 
 export default function RecentlyLearned() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [open, setOpen] = useState(null); // { id, post, error }
-  const requestRef = useRef(0);
+  const [openError, setOpenError] = useState('');
+  const [openingId, setOpeningId] = useState(null);
+  const mounted = useRef(true);
 
   useEffect(() => {
-    let cancelled = false;
+    mounted.current = true;
     homePostService.getRecentlyLearned()
-      .then((list) => { if (!cancelled) setItems(list); })
-      .catch(() => { if (!cancelled) setError('Could not load recently learned.'); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .then((list) => { if (mounted.current) setItems(list); })
+      .catch(() => { if (mounted.current) setError('Could not load recently learned.'); })
+      .finally(() => { if (mounted.current) setLoading(false); });
+    return () => { mounted.current = false; };
   }, []);
 
-  const openPost = async (id) => {
-    const request = ++requestRef.current; // ignore old responses
-    setOpen({ id });
+  const openPost = async (item) => {
+    if (openingId != null) return; // ignore double clicks
+    if (item.type === 'DOCUMENT') {
+      goTo('/document', 'evolv-doc-start', item.id);
+      return;
+    }
+    setOpeningId(item.id);
+    setOpenError('');
     try {
-      const post = await homePostService.getLearnedPost(id);
-      if (request === requestRef.current) setOpen({ id, post });
+      // Load all shown posts so the user can swipe between them
+      const shown = items.slice(0, 5).filter((i) => i.type !== 'DOCUMENT');
+      const results = await Promise.allSettled(shown.map((i) => loadPost(i.id)));
+      if (!mounted.current) return;
+
+      let posts = results
+        .filter((r) => r.status === 'fulfilled')
+        .map((r) => r.value)
+        .filter((p) => ['video', 'image'].includes(p.media?.type) && p.media.src);
+      if (!posts.some((p) => String(p.id) === String(item.id))) {
+        throw new Error('Post not available');
+      }
+      posts = await homePostService.resolveCreatorNames(posts);
+      posts = await homePostService.attachCommentCounts(posts);
+      if (!mounted.current) return;
+
+      sessionStorage.setItem('evolv-list-posts', JSON.stringify(posts));
+      sessionStorage.removeItem('evolv-reel-cursor'); // no feed pagination here
+      sessionStorage.removeItem('evolv-image-start');
+      goTo('/shortVideo', 'evolv-reel-start', item.id);
     } catch (err) {
-      if (request === requestRef.current) setOpen({ id, error: err.message || 'Could not open this post.' });
+      console.error('[RecentlyLearned] open failed:', err);
+      if (mounted.current) setOpenError('Could not open this post. Please try again.');
+    } finally {
+      if (mounted.current) setOpeningId(null);
     }
   };
 
-  const closePost = React.useCallback(() => {
-    requestRef.current += 1;
-    setOpen(null);
-  }, []);
-
   return (
-    <section className="hp-right-card rl-card" aria-labelledby="rl-heading">
-      <div className="rl-head">
-        <h2 id="rl-heading">Recently Learned</h2>
+    <section className="hp-right-card rlc-card" aria-labelledby="rlc-heading">
+      <div className="rlc-head">
+        <h2 id="rlc-heading">Recently Learned</h2>
         {items.length > 0 && <span>{items.length} total</span>}
       </div>
 
-      {loading ? <p className="rl-note">Loading...</p>
-        : error ? <p className="rl-note" role="alert">{error}</p>
-          : items.length === 0 ? <p className="rl-note">Nothing yet. Tap Learned on a post to see it here.</p>
+      {openError && <p className="rlc-note rlc-error" role="alert">{openError}</p>}
+
+      {loading ? <p className="rlc-note">Loading...</p>
+        : error ? <p className="rlc-note" role="alert">{error}</p>
+          : items.length === 0 ? <p className="rlc-note">Nothing yet. Tap Learned on a post to see it here.</p>
             : (
-              <ul className="rl-list">
+              <ul className="rlc-list">
                 {items.slice(0, 5).map((item) => (
                   <li key={item.id}>
-                    <button type="button" className="rl-item" onClick={() => openPost(item.id)}>
+                    <button type="button" className="rlc-item" onClick={() => openPost(item)} disabled={openingId != null}>
                       <Thumb type={item.type} url={item.url} poster={item.poster} />
-                      <span className="rl-text">
-                        <span className="rl-title">{item.topic}</span>
-                        <span className="rl-meta">
-                          {item.skill && <span className="rl-chip">{item.skill}</span>}
-                          {timeAgo(item.learnedAt)}
+                      <span className="rlc-text">
+                        <span className="rlc-title">{item.topic}</span>
+                        <span className="rlc-meta">
+                          {item.skill && <span className="rlc-chip">{item.skill}</span>}
+                          {openingId === item.id ? 'Opening...' : timeAgo(item.learnedAt)}
                         </span>
                       </span>
                     </button>
@@ -180,8 +132,6 @@ export default function RecentlyLearned() {
                 ))}
               </ul>
             )}
-
-      {open && <PostModal state={open} onClose={closePost} onRetry={() => openPost(open.id)} />}
     </section>
   );
 }
