@@ -66,7 +66,6 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
   const [loading, setLoading] = useState(true);
   const [submitError, setSubmitError] = useState('');
   const [newText, setNewText] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editText, setEditText] = useState('');
   const [editError, setEditError] = useState('');
@@ -75,14 +74,18 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
   const [menu, setMenu] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-
+  const commentsRef = useRef([]);
   const [authors, setAuthors] = useState({});
-  const pendingSubmit = useRef(false);
   const textareaRef = useRef(null);
 
-  const reportCount = (delta, total) => {
-    if (onCountSync) onCountSync(postId, total);
-    else onCountChange?.(postId, delta);
+  // comments badlo ane sathe j count update karo
+  const updateComments = (change) => {
+    const prev = commentsRef.current;
+    const next = change(prev);
+    commentsRef.current = next;
+    setComments(next);
+    if (onCountSync) onCountSync(postId, next.length);
+    else onCountChange?.(postId, next.length - prev.length);
   };
 
   // ── Load comments ──
@@ -94,6 +97,7 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
     homePostService.getComments(postId).then((data) => {
       if (cancelled) return;
       const list = flattenComments(Array.isArray(data) ? data : []);
+      commentsRef.current = list;
       setComments(list);
       setLoading(false);
       onCountSync?.(postId, list.length);
@@ -144,27 +148,38 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
   // ── Create (comment or reply) ──
   const handleSubmit = async () => {
     const text = newText.trim();
-    if (!text || submitting || pendingSubmit.current) return;
-    pendingSubmit.current = true;
-    setSubmitting(true);
+    if (!text || loading) return;
+
+    const tempId = `temp-${Date.now()}-${Math.random()}`;
+    const known = authors[String(currentUserId)];
+
+    // 1) API pehla j UI ma batavo
+    updateComments((list) => [...list, {
+      id: tempId,
+      userId: currentUserId,
+      content: text,
+      createdAt: new Date().toISOString(),
+      parentId: null,
+      pending: true,
+      user: known ? { username: known.name, avatarUrl: known.avatar } : currentUser,
+    }]);
+    setNewText('');
     setSubmitError('');
 
+    // 2) pachi API
     try {
       const result = await homePostService.createComment(postId, text);
       const created = result?.data ?? result;
-      if (created?.id) {
-        const exists = comments.some((c) => String(c.id) === String(created.id));
-        const next = exists ? comments : [...comments, created];
-        setComments(next);
-        reportCount(1, next.length);
-      }
-      setNewText('');
+      updateComments((list) => list.map((c) =>
+        c.id === tempId
+          ? { ...c, ...created, id: created?.id ?? tempId, pending: !created?.id }
+          : c
+      ));
     } catch (err) {
       console.error('[CommentPanel] createComment failed:', err.message);
+      updateComments((list) => list.filter((c) => c.id !== tempId)); // rollback
+      setNewText((current) => current || text);
       setSubmitError(err.message || 'Failed to post comment. Please try again.');
-    } finally {
-      setSubmitting(false);
-      pendingSubmit.current = false;
     }
   };
 
@@ -186,7 +201,7 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
     try {
       const result = await homePostService.updateComment(commentId, text);
       const updated = result?.data ?? result;
-      setComments((prev) =>
+      updateComments((prev) =>
         prev.map((c) =>
           String(c.id) === String(commentId)
             ? { ...c, content: updated?.content ?? text }
@@ -208,21 +223,17 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
     setDeleteError('');
     setConfirmDeleteId(null);
 
-    const snapshot = comments;
-    const next = comments.filter(
-      (c) =>
-        String(c.id) !== String(commentId) &&
-        String(getParentId(c)) !== String(commentId)
-    );
-    setComments(next);
-    reportCount(next.length - snapshot.length, next.length);
+    const isTarget = (c) =>
+      String(c.id) === String(commentId) || String(getParentId(c)) === String(commentId);
+    const removed = commentsRef.current.filter(isTarget);
+    updateComments((list) => list.filter((c) => !isTarget(c)));
 
     try {
       await homePostService.deleteComment(commentId);
     } catch (err) {
       console.error('[CommentPanel] deleteComment failed:', err.message);
-      setComments(snapshot);
-      reportCount(snapshot.length - next.length, snapshot.length);
+      updateComments((list) =>
+        [...list, ...removed].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)));
       setDeleteError(err.message || 'Failed to delete. Try again.');
     }
   };
@@ -290,7 +301,7 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
             </span>
           </div>
 
-          {isOwn && !isEditing && (
+          {isOwn && !isEditing && !comment.pending && (
             <button
               type="button"
               className={`cp-dots ${menu?.id === comment.id ? 'open' : ''}`}
@@ -496,7 +507,7 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(); }
             }}
-            
+
           />
           {submitError && (
             <p role="alert" style={{ color: '#dc2626', fontSize: 12, margin: '4px 0 6px' }}>{submitError}</p>
@@ -504,15 +515,15 @@ export default function CommentPanel({ postId, currentUser, onClose, onCountChan
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
             <button
               onClick={handleSubmit}
-              disabled={submitting || !newText.trim()}
+              disabled={loading || !newText.trim()}
               style={{
                 padding: '8px 20px', background: '#1a0a2e', color: '#fff',
                 border: 'none', borderRadius: 20, fontSize: 13,
                 fontWeight: 600, cursor: 'pointer',
-                opacity: (!newText.trim() || submitting) ? 0.55 : 1,
+                opacity: (loading || !newText.trim()) ? 0.55 : 1,
               }}
             >
-              {submitting ? 'Posting...' : 'Post'}
+              Post
             </button>
           </div>
         </div>
