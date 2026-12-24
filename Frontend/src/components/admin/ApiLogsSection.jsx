@@ -130,30 +130,21 @@ export default function ApiLogsSection({ period, from, to, exportRef, highlightI
     : '';
 
   const handleNewLog = useCallback((log) => {
-    setRows((prev) => {
-      // Prevent duplicate logs
-      if (prev.some((item) => String(item.id) === String(log.id))) {
-        return prev;
-      }
-
-      // Add new logs only on the first page
-      if (page === 1) {
-        return [log, ...prev].slice(0, PAGE_SIZE);
-      }
-
-      return prev;
+    setPagination((prev) => {
+      const total = prev.total + 1;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      return { ...prev, total, totalPages, hasNextPage: page < totalPages };
     });
 
-    // Update total records count
-    setPagination((prev) => ({
-      ...prev,
-      total: prev.total + 1,
-    }));
+    const paused = q || method !== 'all' || status !== 'all' || who !== 'all' || sort !== 'newest';
+    if (page !== 1 || paused) return;
+    if (new Date(log.createdAt).getTime() > periodEnd(period, to)) return;
 
-    // Refresh current page if user is not on page 1
-    if (page !== 1) {
-      setReloadKey((prev) => prev + 1);
-    }
+    setRows((prev) =>
+      prev.some((item) => String(item.id) === String(log.id))
+        ? prev
+        : [log, ...prev].slice(0, PAGE_SIZE)
+    );
   }, [page]);
 
   const socketStatus = useApiLogsSocket(handleNewLog);

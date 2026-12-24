@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { adminService } from '../../services/adminService.js';
 import { navigate } from '../../utils/navigate.js';
+import { lightStyles } from './adminLoginLight.js';
 
 const styles = `
   .adm-login-root {
@@ -35,7 +36,7 @@ const styles = `
   .adm-login-card {
     position: relative;
     z-index: 1;
-    background: #0D0A15;
+    background: #fff;
     border: 1px solid rgba(170, 69, 245, 0.2);
     border-radius: 20px;
     padding: 2.5rem 2rem;
@@ -326,7 +327,7 @@ export default function AdminLogin() {
 
   return (
     <>
-      <style>{styles}</style>
+      <style>{styles + lightStyles}</style>
       <div className="adm-login-root">
         <div className="adm-login-card">
           <div className="adm-login-top">
