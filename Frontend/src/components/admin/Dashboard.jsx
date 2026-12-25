@@ -544,7 +544,24 @@ function PostThumb({ post }) {
   return <div className="adm-dash-thumb adm-dash-thumb-fallback">{icon}</div>;
 }
 
-function PostPreviewModal({ post, onClose }) {
+
+function PostPreviewModal({ post, onClose, onDeleted }) {
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const handleDelete = async () => {
+    if (!window.confirm('Delete this post?')) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await adminService.deletePost(post.id ?? post.postId ?? post._id);
+      onDeleted();
+    } catch (ex) {
+      setDeleteError(ex.message || 'Failed to delete post.');
+      setDeleting(false);
+    }
+  };
+
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -615,10 +632,14 @@ function PostPreviewModal({ post, onClose }) {
             </div>
           </div>
         </div>
-
+        {deleteError && <p style={{ color: '#D1304A', padding: '0 1.25rem' }}>{deleteError}</p>}
         <div className="adm-dash-modal-actions">
           <button className="adm-dash-modal-btn adm-dash-modal-btn-primary" onClick={() => navigate('/admin/posts')}>Manage in Posts</button>
           <button className="adm-dash-modal-btn adm-dash-modal-btn-close" onClick={onClose}>Close</button>
+          <button className="adm-dash-modal-btn" style={{ background: '#FDEBEE', color: '#D1304A' }}
+            disabled={deleting} onClick={handleDelete}>
+            {deleting ? 'Deleting…' : 'Delete Post'}
+          </button>
         </div>
 
       </div>
@@ -856,7 +877,13 @@ export default function Dashboard() {
             </tbody>
           </table>
         </div>
-        {selectedPost && <PostPreviewModal post={selectedPost} onClose={() => setSelectedPost(null)} />}
+        {selectedPost && (
+          <PostPreviewModal
+            post={selectedPost}
+            onClose={() => setSelectedPost(null)}
+            onDeleted={() => { setSelectedPost(null); loadDashboard(); }}
+          />
+        )}
       </AdminLayout>
 
     </AdminProtectedRoute>

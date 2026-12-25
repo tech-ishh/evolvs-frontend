@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import AdminLayout from './AdminLayout.jsx';
 import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
@@ -32,6 +32,9 @@ const styles = `
   .adm-cm-page-btn:hover:not(:disabled) { border-color: rgba(170,69,245,0.35); color: #C084FC; }
   .adm-cm-page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .adm-cm-page-btn-active { background: rgba(170,69,245,0.15); border-color: rgba(170,69,245,0.35); color: #C084FC; }
+  .adm-cm-date { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: #81788D; }
+  .adm-cm-date input { background: #0D0A15; color: #F0EBF8; color-scheme: dark; border: 1px solid rgba(170,69,245,0.15); border-radius: 10px; padding: 0.45rem 0.7rem; font: inherit; }
+  .adm-cm-summary { font-size: 0.82rem; font-weight: 600; color: #963BE0; }
   .adm-cm-error { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25); border-radius: 9px; padding: 0.6rem 0.9rem; font-size: 0.8rem; color: #FCA5A5; }
 `;
 
@@ -41,44 +44,55 @@ function formatDate(v) {
   catch { return v; }
 }
 
-function extractComments(payload) {
-  if (!payload) return [];
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload.data)) return payload.data;
-  if (Array.isArray(payload.comments)) return payload.comments;
-  if (Array.isArray(payload.items)) return payload.items;
-  return [];
-}
-
 const PAGE_SIZE = 15;
 
 export default function CommentsManagement() {
-  const [comments, setComments] = useState([]);
+  const today = new Date().toLocaleDateString('en-CA');
+  const [startDate, setStartDate] = useState(`${today.slice(0, 8)}01`);
+  const [endDate, setEndDate] = useState(today);
+  const [allComments, setAllComments] = useState([]);
+  const [counts, setCounts] = useState({ count: 0, totalComments: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const [deletingId, setDeletingId] = useState(null);
+  const latestRequest = useRef(0);
 
   const fetchComments = useCallback(async (silent) => {
+    const requestId = ++latestRequest.current;
+    if (!startDate || !endDate || startDate > endDate) {
+      setLoading(false);
+      return;
+    }
     if (silent !== true) setLoading(true);
     setError('');
     try {
-      const params = { page, limit: PAGE_SIZE };
-      if (search) params.search = search;
-      const res = await adminService.getComments(params);
-      setComments(extractComments(res));
-      setTotal(res?.total ?? res?.data?.total ?? extractComments(res).length);
+      const res = await adminService.getCommentCounts(startDate, endDate);
+      if (requestId !== latestRequest.current) return;
+      setAllComments(res?.data?.comments ?? []);
+      setCounts({
+        count: res?.data?.count ?? 0,
+        totalComments: res?.data?.totalComments ?? 0,
+      });
     } catch (ex) {
+      if (requestId !== latestRequest.current) return;
+      setAllComments([]);
+      setCounts({ count: 0, totalComments: 0 });
       setError(ex.message || 'Failed to load comments.');
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
-  }, [page, search]);
+  }, [startDate, endDate]);
 
   useEffect(() => { fetchComments(); }, [fetchComments]);
   useAdminLive(() => fetchComments(true));
+
+  const filtered = allComments.filter((c) =>
+    String(c.content ?? c.text ?? c.body ?? '').toLowerCase().includes(search.toLowerCase())
+  );
+  const total = filtered.length;
+  const comments = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const handleDelete = async (id) => {
     if (!window.confirm('Remove this comment? This cannot be undone.')) return;
@@ -94,6 +108,9 @@ export default function CommentsManagement() {
   };
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   return (
     <AdminProtectedRoute>
@@ -103,7 +120,7 @@ export default function CommentsManagement() {
           <div className="adm-cm-toolbar">
             <div className="adm-cm-search">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
               <input
                 type="text"
@@ -112,6 +129,19 @@ export default function CommentsManagement() {
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               />
             </div>
+            <label className="adm-cm-date">
+              Start
+              <input type="date" value={startDate} max={endDate || today}
+                onChange={(e) => { setStartDate(e.target.value); setPage(1); }} />
+            </label>
+            <label className="adm-cm-date">
+              End
+              <input type="date" value={endDate} min={startDate} max={today}
+                onChange={(e) => { setEndDate(e.target.value); setPage(1); }} />
+            </label>
+            <span className="adm-cm-summary">
+              {counts.count} in range · {counts.totalComments} total
+            </span>
           </div>
 
           {error && <div className="adm-cm-error" style={{ marginBottom: '1rem' }}>{error}</div>}
@@ -132,23 +162,23 @@ export default function CommentsManagement() {
                   <tr><td colSpan={5}><div className="adm-cm-loading"><div className="adm-cm-spinner" /> Loading comments…</div></td></tr>
                 ) : comments.length === 0 ? (
                   <tr><td colSpan={5}><div className="adm-cm-empty">No comments found.</div></td></tr>
-                ) : comments.map((c, i) => (
-                  <tr key={c._id ?? c.id ?? i}>
-                    <td className="adm-cm-content-cell">{c.content ?? c.text ?? c.body ?? '—'}</td>
-                    <td>{c.author?.name ?? c.author?.username ?? c.userId ?? '—'}</td>
-                    <td style={{ fontSize: '0.72rem', opacity: 0.5 }}>{c.postId ?? c.post?._id ?? '—'}</td>
-                    <td>{formatDate(c.createdAt)}</td>
-                    <td>
-                      <button
-                        className="adm-cm-btn"
-                        disabled={deletingId === (c._id ?? c.id)}
-                        onClick={() => handleDelete(c._id ?? c.id)}
-                      >
-                        {deletingId === (c._id ?? c.id) ? '…' : 'Remove'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                ) : comments.map((c, i) => {
+                  const id = c.commentId ?? c.id ?? c._id;
+                  return (
+                    <tr key={id ?? i}>
+                      <td className="adm-cm-content-cell">{c.content ?? c.text ?? c.body ?? '—'}</td>
+                      <td>{c.author?.name ?? c.user?.name ?? c.userName ?? c.userId ?? '—'}</td>
+                      <td style={{ fontSize: '0.72rem', opacity: 0.5 }}>{c.postId ?? c.post?.id ?? '—'}</td>
+                      <td>{formatDate(c.createdAt)}</td>
+                      <td>
+                        <button className="adm-cm-btn" disabled={!id || deletingId === id}
+                          onClick={() => handleDelete(id)}>
+                          {deletingId === id ? '…' : 'Remove'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             <div className="adm-cm-pagination">

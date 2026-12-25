@@ -381,6 +381,11 @@ export const adminService = {
     return demoEmpty(request(`/api/admin/comments${qs ? `?${qs}` : ''}`));
   },
 
+  async getCommentCounts(startDate, endDate) {
+    const qs = new URLSearchParams({ startDate, endDate }).toString();
+    return request(`/api/admin/dashboard/comment-counts?${qs}`);
+  },
+
   async deleteComment(id) {
     return request(`/api/admin/comments/${id}`, { method: 'DELETE' });
   },
