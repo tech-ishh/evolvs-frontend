@@ -1398,20 +1398,22 @@ function FeedPostBase({ post, isMostLearned, onAppreciate, onHelpful, onLearned,
         </button> */}
 
         {/* More */}
-        <div style={{ position: 'relative' }}>
-          <button
-            className="hp-post-more-btn"
-            onClick={() => setShowMenu((v) => !v)}
-            aria-label="More post options"
-            aria-haspopup="true"
-            aria-expanded={showMenu}
-          >
-            <MoreHorizontal size={21} aria-hidden="true" />
-          </button>
+        {/* More: only on my own post that can be added to a series */}
+        {canAddToSeries && (
+          <div style={{ position: 'relative' }}>
+            <button
+              type="button"
+              className="hp-post-more-btn"
+              onClick={() => setShowMenu((v) => !v)}
+              aria-label="More post options"
+              aria-haspopup="true"
+              aria-expanded={showMenu}
+            >
+              <MoreHorizontal size={21} aria-hidden="true" />
+            </button>
 
-          {showMenu && (
-            <div className="hp-more-menu" role="menu">
-              {canAddToSeries ? (
+            {showMenu && (
+              <div className="hp-more-menu" role="menu">
                 <button
                   type="button"
                   role="menuitem"
@@ -1420,12 +1422,10 @@ function FeedPostBase({ post, isMostLearned, onAppreciate, onHelpful, onLearned,
                 >
                   <Layers size={15} aria-hidden="true" /> Add to series
                 </button>
-              ) : (
-                <span className="hp-more-empty">No actions available</span>
-              )}
-            </div>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {showShare && (
         <Suspense fallback={null}>

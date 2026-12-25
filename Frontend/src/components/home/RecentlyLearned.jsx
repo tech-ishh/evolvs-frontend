@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Play, BookOpen, FileText } from 'lucide-react';
 import { homePostService } from '../../services/homePostService.js';
-import { videoPoster, imageSrc } from '../../utils/media.js';
 import { navigate } from '../../utils/navigate.js';
 import './RecentlyLearned.css';
 
@@ -15,20 +13,6 @@ function timeAgo(date) {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   return days < 30 ? `${days}d ago` : `${Math.floor(days / 30)}mo ago`;
-}
-
-function Thumb({ type, url, poster }) {
-  const [failed, setFailed] = useState(false);
-  const isVideo = type === 'VIDEO';
-  const src = isVideo ? poster || (url && videoPoster(url)) : type === 'IMAGE' && url && imageSrc(url, 160);
-  const Icon = type === 'DOCUMENT' ? FileText : BookOpen;
-
-  return (
-    <span className="rlc-thumb" aria-hidden="true">
-      {src && !failed ? <img src={src} alt="" onError={() => setFailed(true)} /> : <Icon size={20} />}
-      {isVideo && <span className="rlc-play"><Play size={10} fill="currentColor" /></span>}
-    </span>
-  );
 }
 
 // Full post from the API, converted to the same shape the Home feed uses
@@ -119,11 +103,9 @@ export default function RecentlyLearned() {
                 {items.slice(0, 5).map((item) => (
                   <li key={item.id}>
                     <button type="button" className="rlc-item" onClick={() => openPost(item)} disabled={openingId != null}>
-                      <Thumb type={item.type} url={item.url} poster={item.poster} />
                       <span className="rlc-text">
                         <span className="rlc-title">{item.topic}</span>
                         <span className="rlc-meta">
-                          {item.skill && <span className="rlc-chip">{item.skill}</span>}
                           {openingId === item.id ? 'Opening...' : timeAgo(item.learnedAt)}
                         </span>
                       </span>
