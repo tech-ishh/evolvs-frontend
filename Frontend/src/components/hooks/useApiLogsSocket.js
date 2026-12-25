@@ -3,6 +3,7 @@ import { io } from 'socket.io-client';
 import { adminService } from '../../services/adminService.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || API_BASE_URL;
 
 // Use ONLY in the admin API Logs page.
 // The socket opens when the page mounts and closes when you leave it.
@@ -18,13 +19,16 @@ export function useApiLogsSocket(onLog) {
       return undefined;
     }
 
-    const socket = io(`${API_BASE_URL}/admin-logs`, {
+    const socket = io(`${SOCKET_URL}/admin-logs`, {
       auth: (cb) => cb({ token: adminService.getToken() }),
       withCredentials: true,
     });
 
     socket.on('connect', () => setStatus('live'));
-    socket.on('disconnect', () => setStatus('offline'));
+    socket.on('disconnect', (reason) => {
+      console.error('[ApiLogsSocket] disconnected:', reason);
+      setStatus('offline');
+    });
     socket.on('connect_error', (err) => {
       console.error('[ApiLogsSocket]', err.message);
       setStatus('offline');

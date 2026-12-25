@@ -131,7 +131,7 @@ export const adminService = {
     }
   },
 
-    async getPerformanceOverview(params = {}) {
+  async getPerformanceOverview(params = {}) {
     const query = new URLSearchParams(
       Object.entries(params).filter(([, v]) => v !== undefined && v !== '')
     ).toString();
@@ -143,7 +143,7 @@ export const adminService = {
     }
   },
 
-    async getErrorNotifications() {
+  async getErrorNotifications() {
     try {
       return await request('/api/admin/notifications/errors');
     } catch (err) {
@@ -203,6 +203,40 @@ export const adminService = {
       return null;
     }
   },
+  async getActiveUsersCount() {
+    try {
+      return await request('/api/admin/dashboard/active-users-count');
+    } catch (err) {
+      console.error('getActiveUsersCount failed:', err);
+      return null;
+    }
+  },
+
+  async getConnectionRequestCounts(startDate, endDate) {
+    const today = new Date().toLocaleDateString('en-CA');
+    const daysAgo = (date) => Math.round((Date.parse(today) - Date.parse(date)) / 86400000);
+    const fetchDays = (days) =>
+      request(`/api/admin/dashboard/connection-request-counts?days=${days}`);
+
+    const startDays = daysAgo(startDate) + 1; // start date to today
+    const afterDays = daysAgo(endDate);       // day after end date to today
+
+    try {
+      const [fromStart, afterEnd] = await Promise.all([
+        fetchDays(startDays),
+        afterDays > 0 ? fetchDays(afterDays) : null, // API rejects days=0
+      ]);
+      return {
+        data: {
+          count: fromStart.data.count - (afterEnd?.data.count ?? 0),
+          totalRequests: fromStart.data.totalRequests,
+        },
+      };
+    } catch (err) {
+      console.error('getConnectionRequestCounts failed:', err);
+      return null;
+    }
+  },
 
   async adminLogin(email, password, rememberMe = false) {
     const response = await fetch(`${API_BASE_URL}/api/admin/login`, {
@@ -259,7 +293,7 @@ export const adminService = {
       return null;
     }
   },
-    getToken: () => getToken(),
+  getToken: () => getToken(),
   logout() {
     clearAdminSession();
     navigate('/admin/login')

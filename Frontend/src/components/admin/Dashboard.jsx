@@ -4,14 +4,19 @@ import AdminProtectedRoute from './AdminProtectedRoute.jsx';
 import { adminService } from '../../services/adminService.js';
 import { navigate } from '../../utils/navigate.js';
 import DashboardCharts from './DashboardCharts.jsx';
-import { useState, useEffect, useRef,useCallback } from 'react';
-import { Heart, Sparkles, CircleCheck } from 'lucide-react';
+import { Heart, Sparkles, CircleCheck, UserCheck, UserPlus } from 'lucide-react';
 import { useAdminLive } from '../hooks/useAdminLive.js';
+import { useState, useCallback, useEffect, useRef } from 'react';
 
 const styles = `
 /* ===== DASHBOARD LIGHT THEME TEXT FIX ===== */
 
-
+  .adm-dash-grid.adm-dash-grid-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (max-width: 640px) {
+    .adm-dash-grid.adm-dash-grid-two { grid-template-columns: 1fr; }
+  }
 .adm-dash-card,
 .adm-dash-section {
 background: #FFFFFF !important;
@@ -315,6 +320,12 @@ color: #62576F !important;
   .adm-dash-modal-btn-primary:hover { opacity: 0.92; }
   .adm-dash-modal-btn-close { background: #F0ECF4; color: #62576F; }
   .adm-dash-modal-btn-close:hover { background: #E8E3EF; }
+    .adm-dash-dates { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
+  .adm-dash-dates label { display: flex; flex-direction: column; gap: 0.2rem; }
+  .adm-dash-dates input {
+    padding: 0.35rem 0.5rem; border: 1px solid #E8E3EF; border-radius: 8px;
+    background: #FFFFFF; color: #211B2B; font: inherit; color-scheme: light;
+  }
     .adm-dash-post-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 `;
 function StatCard({ label, value, sub, color, icon, tooltip }) {
@@ -349,6 +360,58 @@ function StatCard({ label, value, sub, color, icon, tooltip }) {
       {sub && <div className="adm-dash-card-sub">{sub}</div>}
       {tooltip && open && <div className="adm-dash-pop-box">{tooltip}</div>}
     </div>
+  );
+}
+
+function ConnectionRequestCard({ refreshKey }) {
+  const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
+  const [startDate, setStartDate] = useState(`${today.slice(0, 8)}01`);
+  const [endDate, setEndDate] = useState(today);
+  const [result, setResult] = useState(null);
+
+  const rangeKey = `${startDate}_${endDate}`;
+  const valid = Boolean(startDate && endDate && startDate <= endDate);
+
+  useEffect(() => {
+    if (!valid) return;
+    let cancelled = false;
+    adminService.getConnectionRequestCounts(startDate, endDate).then((r) => {
+      if (cancelled) return;
+      setResult((prev) => ({
+        key: rangeKey,
+        data: r?.data ?? (prev?.key === rangeKey ? prev.data : null),
+      }));
+    });
+    return () => { cancelled = true; };
+  }, [startDate, endDate, rangeKey, valid, refreshKey]);
+
+  const loading = valid && result?.key !== rangeKey;
+  const data = valid && !loading ? result?.data : null;
+
+  return (
+    <StatCard
+      label="Connection Requests"
+      value={loading ? '…' : data?.count}
+      color="#EC4899"
+      icon={<UserPlus size={16} color="#EC4899" />}
+      sub={
+        <>
+          <div className="adm-dash-dates">
+            <label>
+              Start date
+              <input type="date" value={startDate} max={endDate || today}
+                onChange={(e) => setStartDate(e.target.value)} />
+            </label>
+            <label>
+              End date
+              <input type="date" value={endDate} min={startDate} max={today}
+                onChange={(e) => setEndDate(e.target.value)} />
+            </label>
+          </div>
+          {valid ? `${data?.totalRequests ?? '—'} total requests` : 'Select a valid date range'}
+        </>
+      }
+    />
   );
 }
 
@@ -593,6 +656,8 @@ export default function Dashboard() {
   const [loadingReports, setLoadingReports] = useState(true);
   const [selectedPost, setSelectedPost] = useState(null);
   const [reactionSummary, setReactionSummary] = useState(null);
+  const [activeUsers, setActiveUsers] = useState(undefined);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const loadDashboard = useCallback(() => {
     const apply = (setter, done) => (r) => { if (r) setter(r); done?.(false); };
@@ -606,6 +671,9 @@ export default function Dashboard() {
     adminService.getUsersByIdentity().then(apply(setIdentityUsers));
     adminService.getLatestUsers().then(apply(setUsers, setLoadingUsers));
     adminService.getLatestPosts().then(apply(setPosts, setLoadingPosts));
+    adminService.getActiveUsersCount()
+      .then((r) => setActiveUsers((prev) => r ?? prev ?? null));
+    setRefreshKey((k) => k + 1);
   }, []);
 
   useEffect(() => { loadDashboard(); }, [loadDashboard]);
@@ -613,6 +681,7 @@ export default function Dashboard() {
 
   const s = extractStats(stats);
   const rs = reactionSummary?.data ?? reactionSummary ?? {};
+  const au = activeUsers?.data ?? {};
   const recentUsers = extractArray(users).slice(0, 5);
   const recentPosts = extractArray(posts).slice(0, 5);
   const recentReports = extractArray(reports).slice(0, 5);
@@ -677,6 +746,16 @@ export default function Dashboard() {
               </>
             }
           />
+        </div>
+        <div className="adm-dash-grid adm-dash-grid-two">
+          <StatCard
+            label="Active Users"
+            value={activeUsers === undefined ? '…' : au.activeUsers}
+            sub={au.totalUsers != null ? `Out of ${au.totalUsers} users` : 'Currently active'}
+            color="#0EA5E9"
+            icon={<UserCheck size={16} color="#0EA5E9" />}
+          />
+          <ConnectionRequestCard refreshKey={refreshKey} />
         </div>
         <DashboardCharts skillPosts={skillPosts} identityUsers={identityUsers} />
 

@@ -148,6 +148,27 @@ export default function ApiLogsSection({ period, from, to, exportRef, highlightI
   }, [page, q, method, status, who, sort, period, to]);
 
   const socketStatus = useApiLogsSocket(handleNewLog);
+  useEffect(() => {
+    if (socketStatus === 'live' || page !== 1) return;
+    let cancelled = false;
+
+    const id = setInterval(async () => {
+      if (document.hidden) return;
+      const res = await adminService.getApiLogs({ page: 1, limit: PAGE_SIZE });
+      if (cancelled || !res) return;
+
+      const list = Array.isArray(res) ? res : res.data ?? [];
+      const p = res.pagination ?? {};
+      const total = p.total ?? res.total ?? list.length;
+      const totalPages = p.totalPages ?? Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+      setRows(list);
+      setError('');
+      setPagination({ total, totalPages, hasNextPage: totalPages > 1, hasPreviousPage: false });
+    }, 5000);
+
+    return () => { cancelled = true; clearInterval(id); };
+  }, [socketStatus, page]);
 
   // Fetch one page from the API
   useEffect(() => {
