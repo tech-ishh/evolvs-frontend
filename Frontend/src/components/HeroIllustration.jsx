@@ -8,6 +8,7 @@ import SkillSynergyCard from './SkillSynergyCard';
 import SocialReaction from './SocialReaction';
 import FollowerCounter from './FollowerCounter';
 import { useParallaxMouse } from './useParallaxMouse';
+import MobileSkillMarquee from './MobileSkillMarquee';
 
 const SKILL_ITEMS = [
   { id: 'art', title: 'Art & Design', subtitle: 'Learn • Share • Grow', icon: <Palette size={16} />, desktopPos: { left: '3%', top: '23%' } },
@@ -135,100 +136,31 @@ export default function HeroIllustration() {
         ref={containerRef}
         className="hero-skill-system hero-mobile"
         role="region"
-        aria-label="Skill Network"
+        aria-label="Skills on Evolvs"
       >
-        <div className="m-skills">
-          {SKILL_ITEMS.map((item) => (
-            <SkillCategory
-              key={item.id}
-              id={item.id}
-              title={item.title}
-              icon={item.icon}
-              isActive={activeSkill === item.id}
-              onHoverStart={() => handleSkillHoverStart(item.id)}
-              onHoverEnd={handleSkillHoverEnd}
-            />
-          ))}
-        </div>
+        <MobileSkillMarquee />
 
-        <SkillSynergyCard />
-
-        <div className="m-stats">
+        {/* <div className="m-stats">
           <FollowerCounter />
           <SocialReaction />
-        </div>
+        </div> */}
 
         <style>{`
-          .hero-mobile {
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 20px;
-            padding-top: 8px;
-          }
-
-          .hero-mobile .m-skills {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 8px;
-  width: 100%;
-}
-
-.hero-mobile .skill-category-badge {
-  width: 100%;
-  min-height: 48px;
-  padding: 6px 8px;
-  border-radius: 999px;
-}
-
-.hero-mobile .skill-badge-inner { gap: 6px; }
-
-.hero-mobile .skill-icon-wrapper {
-  width: 28px;
-  height: 28px;
-}
-
-.hero-mobile .skill-badge-title {
-  font-size: 14px;
-  line-height: 1.2;
-  white-space: normal; /* long names can use two lines */
-}
-
-/* 5th button: centered on its own row */
-.hero-mobile .m-skills > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-  justify-self: center;
-  width: calc(50% - 4px);
-}
-
-          .hero-mobile .skill-synergy-card {
-            width: 90%;
-            max-width: 320px;
-            padding: 18px;
-            gap: 14px;
-            border-radius: 24px;
-          }
-          .hero-mobile .synergy-header-title { font-size: 17px; }
-          .hero-mobile .synergy-network-visual { padding: 12px; gap: 24px; }
-          .hero-mobile .micro-node-name { font-size: 15px; }
-          .hero-mobile .micro-node,
-          .hero-mobile .synergy-tab-btn { height: 44px; }
-          .hero-mobile .synergy-tab-btn { font-size: 15px; }
-          .hero-mobile .center-sparkle-disc { width: 40px; height: 40px; }
-          .hero-mobile .synergy-action-btn {
-            font-size: 16px;
-            padding: 13px;
-            border-radius: 12px;
-          }
-
-          .hero-mobile .m-stats {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 12px;
-          }
-        `}</style>
+        .hero-mobile {
+          width: calc(100% + 28px); /* rows touch both edges */
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 27px;
+          padding-top: 8px;
+        }
+        .hero-mobile .m-stats {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 12px;
+        }
+      `}</style>
       </motion.div>
     );
   }

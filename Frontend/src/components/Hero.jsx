@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import HeroHeader from './HeroHeader';
 import CTAButtons from './CTAButtons';
@@ -12,28 +12,40 @@ import {
 } from './motionVariants';
 
 export default function Hero() {
+  const [intro, setIntro] = useState('show'); // show → leaving → done
+
+  useEffect(() => {
+    const t1 = setTimeout(() => setIntro('leaving'), 2500);
+    const t2 = setTimeout(() => setIntro('done'), 3000);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
   return (
     <main className="page-outer" role="main">
-      <section className="hero-container" aria-label="Hero section">
+      <section className={`hero-container intro-${intro}`} aria-label="Hero section">
         {/* 0.15s Navbar inside the purple hero with mathematical center logo */}
         <HeroHeader />
 
         {/* Hero content with staged cubic-bezier entrance */}
         <div className="hero-content">
-          <p className='hero-subtitle '> <img src="./world.png" alt="flag" style={{width:"27px"}} /> India's Own Platform</p>
-          {/* 0.30s Heading */}
-          <motion.h1
-            className="hero-heading"
-            variants={headingVariants}
-            initial="hidden"
-            animate="visible"
-          >
-            Less Scrolling. More Evolving.
-          </motion.h1>
-          
+          <div className="hero-intro">
+            <p className="hero-subtitle">
+              <img src="./world.png" alt="flag" style={{ width: '27px' }} /> India's Own Platform
+            </p>
+            <motion.h1
+              className="hero-heading"
+              variants={headingVariants}
+              initial="hidden"
+              animate="visible"
+            >
+              Less Scrolling. More Evolving.
+            </motion.h1>
+          </div>
 
-          {/* 0.55s CTA Buttons */}
           <motion.div
+            className="hero-cta"
             variants={ctaVariants}
             initial="hidden"
             animate="visible"
@@ -65,6 +77,71 @@ export default function Hero() {
   justify-content: center;
   padding: 20px;
   box-sizing: border-box;
+}
+
+.hero-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+  @media (max-width: 640px) {
+  /* fixed order from page load */
+  .hero-container { display: flex; flex-direction: column; }
+  .hero-container .hero-content,
+  .hero-container .hero-illustration-area { display: contents; }
+
+  .hero-intro { order: 1; padding: 24px 8px 0; text-align: center; }
+  .hero-container .hero-skill-system { order: 2; align-self: center; margin-top: 24px; }
+  .hero-cta { order: 3; margin-top: 20px; position: relative; z-index: 10; }
+  .hero-container .hero-cards-row { order: 4; }
+
+  /* buttons side by side */
+  .hero-cta,
+  .hero-cta > div {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: center;
+    align-items: stretch;
+    gap: 10px !important;
+    width: 100%;
+  }
+  .hero-cta a,
+  .hero-cta button {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 4px !important;
+    min-width: 0 !important;
+    width: auto !important;
+    min-height: 48px;
+    margin: 0 !important;
+    padding: 8px 6px !important;
+    font-size: 12px !important;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal !important;
+  }
+  .hero-cta a:first-of-type,
+  .hero-cta button:first-of-type { flex: 1.45 1 0; }
+  .hero-cta a:last-of-type,
+  .hero-cta button:last-of-type { flex: 1 1 0; }
+  .hero-cta svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+  /* heading fades out, then everything moves up */
+  .intro-leaving .hero-intro { animation: introOut 0.5s ease forwards; }
+  .intro-done .hero-intro { display: none; }
+  .intro-done .hero-skill-system,
+  .intro-done .hero-cta { animation: slideUp 0.6s ease both; }
+}
+
+@keyframes introOut {
+  to { opacity: 0; transform: translateY(-16px); }
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(40px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
         /* ─── 0.0s Purple hero container ─── */
