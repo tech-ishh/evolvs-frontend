@@ -71,7 +71,7 @@ export default function Hero() {
         .hero-container {
           width: 100%;
           max-width: 1280px;
-          background: var(--purple, #AA45F5);
+          background: var(--purple, #723CD6);
           border: var(--border-width, 2.5px) solid var(--border, #09030F);
           border-radius: var(--border-radius-hero, 32px);
           padding: 20px 24px 36px;

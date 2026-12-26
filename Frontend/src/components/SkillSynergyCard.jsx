@@ -230,7 +230,7 @@ export default function SkillSynergyCard({ className = '', style = {}, onCardHov
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 9px;
   min-width: 0;
   height: 26px;
   padding: 0 4px;

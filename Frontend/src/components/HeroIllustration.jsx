@@ -51,6 +51,7 @@ export default function HeroIllustration() {
 
   const DESIGN_W = 1020;
   const DESIGN_H = 530;
+  const MOBILE_VISIBLE_W = 840; // smaller number = bigger animation
   const [isMobile, setIsMobile] = useState(false);
   const [scale, setScale] = useState(1);
 
@@ -63,7 +64,7 @@ export default function HeroIllustration() {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const mobile = window.matchMedia('(max-width: 640px)').matches;
-        const next = mobile ? el.clientWidth / DESIGN_W : 1;
+        const next = mobile ? el.clientWidth / MOBILE_VISIBLE_W : 1;
         setIsMobile((p) => (p === mobile ? p : mobile));
         setScale((p) => (Math.abs(p - next) < 0.001 ? p : next));
       });
@@ -128,7 +129,109 @@ export default function HeroIllustration() {
 
   const layerStyle = (layer) =>
     lite ? undefined : { transform: `translate3d(${layer.x}px, ${layer.y}px, 0)` };
+  if (isMobile) {
+    return (
+      <motion.div
+        ref={containerRef}
+        className="hero-skill-system hero-mobile"
+        role="region"
+        aria-label="Skill Network"
+      >
+        <div className="m-skills">
+          {SKILL_ITEMS.map((item) => (
+            <SkillCategory
+              key={item.id}
+              id={item.id}
+              title={item.title}
+              icon={item.icon}
+              isActive={activeSkill === item.id}
+              onHoverStart={() => handleSkillHoverStart(item.id)}
+              onHoverEnd={handleSkillHoverEnd}
+            />
+          ))}
+        </div>
 
+        <SkillSynergyCard />
+
+        <div className="m-stats">
+          <FollowerCounter />
+          <SocialReaction />
+        </div>
+
+        <style>{`
+          .hero-mobile {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding-top: 8px;
+          }
+
+          .hero-mobile .m-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 8px;
+  width: 100%;
+}
+
+.hero-mobile .skill-category-badge {
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: 999px;
+}
+
+.hero-mobile .skill-badge-inner { gap: 6px; }
+
+.hero-mobile .skill-icon-wrapper {
+  width: 28px;
+  height: 28px;
+}
+
+.hero-mobile .skill-badge-title {
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: normal; /* long names can use two lines */
+}
+
+/* 5th button: centered on its own row */
+.hero-mobile .m-skills > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - 4px);
+}
+
+          .hero-mobile .skill-synergy-card {
+            width: 90%;
+            max-width: 320px;
+            padding: 18px;
+            gap: 14px;
+            border-radius: 24px;
+          }
+          .hero-mobile .synergy-header-title { font-size: 17px; }
+          .hero-mobile .synergy-network-visual { padding: 12px; gap: 24px; }
+          .hero-mobile .micro-node-name { font-size: 15px; }
+          .hero-mobile .micro-node,
+          .hero-mobile .synergy-tab-btn { height: 44px; }
+          .hero-mobile .synergy-tab-btn { font-size: 15px; }
+          .hero-mobile .center-sparkle-disc { width: 40px; height: 40px; }
+          .hero-mobile .synergy-action-btn {
+            font-size: 16px;
+            padding: 13px;
+            border-radius: 12px;
+          }
+
+          .hero-mobile .m-stats {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+          }
+        `}</style>
+      </motion.div>
+    );
+  }
   return (
     <motion.div
       ref={containerRef}
@@ -149,6 +252,8 @@ export default function HeroIllustration() {
                 aspectRatio: 'auto',
                 transform: `scale(${scale})`,
                 transformOrigin: 'top left',
+                left: '50%',
+                marginLeft: -(DESIGN_W / 2) * scale,
               }
               : undefined
           }
@@ -248,21 +353,7 @@ export default function HeroIllustration() {
           .stage-reaction-left  { left: 2%;  bottom: 18%; }
           .stage-reaction-right { right: 2%; bottom: 18%; }
         }
-
-        @media (max-width: 640px) {
-          .hero-stage-scaler { overflow: hidden; }
-          .hero-desktop-stage .stage-svg-wrapper { left: 0 !important; top: 0 !important; width: 1020px !important; height: 530px !important; }
-          .hero-desktop-stage .hero-main-svg { width: 1020px !important; height: 530px !important; max-width: none !important; }
-          .hero-desktop-stage *,
-.hero-desktop-stage *::before,
-.hero-desktop-stage *::after {
-  animation: none !important;
-  transition: none !important;
-  filter: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  will-change: auto !important;
-}
+  
         }
       `}</style>
     </motion.div>

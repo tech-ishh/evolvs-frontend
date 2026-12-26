@@ -223,7 +223,6 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
 
         {/* Bottom overlay */}
         <div className="rl-overlay">
-          <SeriesExploreButton info={seriesInfo} variant="dark" />
           {post.tags?.length > 0 && (
             <div className="rl-tags">
               {post.tags.slice(0, 3).map((t) => <span key={t}>{t}</span>)}
@@ -259,6 +258,7 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
               </div>
             )}
           </div>
+          <SeriesExploreButton info={seriesInfo} variant="reel" />
           {post.caption && <p className="rl-caption">{post.caption}</p>}
         </div>
 

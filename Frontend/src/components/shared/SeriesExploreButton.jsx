@@ -124,6 +124,10 @@ const CSS = `
 button.se-row{cursor:pointer}
 button.se-row:hover .se-row-action{text-decoration:underline}
 button.se-row:focus-visible{outline:2px solid #7c3aed;outline-offset:-2px}
+.se-row.se-row--reel{color:#fff;padding:0;margin:8px 0 0;min-height:32px;
+  position:relative;z-index:5;pointer-events:auto;cursor:pointer;
+  text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.se-row.se-row--reel .se-row-action{color:#c4a1ff}
 .se-dark{background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(6px);
   width:fit-content;max-width:100%}
 .se-fullscreen{background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(6px);
@@ -148,11 +152,11 @@ export default function SeriesExploreButton({ info, variant = 'light', hideButto
 
   const name = resolved.seriesName || 'Series';
   const text = resolved.partNumber != null ? `${name} · Part ${resolved.partNumber}` : name;
-    if (variant === 'light') {
+    if (variant === 'light' || variant === 'reel') {
     const Row = hideButton ? 'div' : 'button';
     return (
       <Row
-        className="se-row"
+        className={`se-row ${variant === 'reel' ? 'se-row--reel' : ''}`}
         {...(hideButton ? {} : { type: 'button', onClick: open })}
       >
         <style>{CSS}</style>
