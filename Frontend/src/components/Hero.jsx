@@ -15,8 +15,8 @@ export default function Hero() {
   const [intro, setIntro] = useState('show'); // show → leaving → done
 
   useEffect(() => {
-    const t1 = setTimeout(() => setIntro('leaving'), 2500);
-    const t2 = setTimeout(() => setIntro('done'), 3000);
+    const t1 = setTimeout(() => setIntro('leaving'), 3500);
+    const t2 = setTimeout(() => setIntro('done'), 4000);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
