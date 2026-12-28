@@ -687,7 +687,7 @@ export function HomeHeader({ user, profileAvatar, profileName, onOpenSidebar, on
         <button
           type="button"
           className="hp-icon-btn hp-mobile-search-btn"
-          aria-label="Search people"
+          aria-label="Search"
           onClick={() => navigate('/search')}
         >
           <Search size={20} aria-hidden="true" />

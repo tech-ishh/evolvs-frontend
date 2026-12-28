@@ -1099,7 +1099,7 @@ export default function MessagesPage() {
           <aside className="mp-mobile-nav-drawer" aria-label="Main navigation">
             <div className="mp-mobile-nav-header">
               <div className="mp-nav-logo">
-                <span>ev</span>
+                <span>evolvs</span>
               </div>
 
               <button
