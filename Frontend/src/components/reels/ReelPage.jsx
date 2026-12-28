@@ -18,6 +18,7 @@ import { usePostReactions } from '../hooks/usePostReactions.js';
 import ConnectButton from '../shared/ConnectButton.jsx';
 import { videoSrc, videoPoster, mergeById } from '../../utils/media.js';
 import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
+import { useMuted, playWithSound } from '../../utils/videoSound.js';
 import "../reels/ReelPage.css";
 
 // ── Type helpers ────────────────────────────────────────────────────────────
@@ -123,7 +124,7 @@ function FeedItem({ post, muted, setMuted, onAppreciate, onHelpful, onLearned, o
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.intersectionRatio >= 0.6) {
-          v.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+          playWithSound(v).then(setPlaying);
         } else {
           v.pause();
           v.currentTime = 0;
@@ -333,7 +334,7 @@ export default function ReelsPage() {
   useSeriesWarmup();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useMuted();
   const [commentPostId, setCommentPostId] = useState(null);
   const feedRef = useRef(null);
   const postsRef = useRef([]);

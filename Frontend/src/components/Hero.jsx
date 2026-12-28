@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import HeroHeader from './HeroHeader';
 import CTAButtons from './CTAButtons';
@@ -12,19 +12,9 @@ import {
 } from './motionVariants';
 
 export default function Hero() {
-  const [intro, setIntro] = useState('show'); // show → leaving → done
-
-  useEffect(() => {
-    const t1 = setTimeout(() => setIntro('leaving'), 3500);
-    const t2 = setTimeout(() => setIntro('done'), 4000);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
-  }, []);
   return (
     <main className="page-outer" role="main">
-      <section className={`hero-container intro-${intro}`} aria-label="Hero section">
+      <section className="hero-container" aria-label="Hero section">
         {/* 0.15s Navbar inside the purple hero with mathematical center logo */}
         <HeroHeader />
 
@@ -37,7 +27,7 @@ export default function Hero() {
             <motion.h1
               className="hero-heading"
               variants={headingVariants}
-              initial="hidden"
+              initial={false}
               animate="visible"
             >
               Less Scrolling. More Evolving.
@@ -47,7 +37,7 @@ export default function Hero() {
           <motion.div
             className="hero-cta"
             variants={ctaVariants}
-            initial="hidden"
+            initial={false}
             animate="visible"
           >
             <CTAButtons />
@@ -129,19 +119,6 @@ export default function Hero() {
   .hero-cta button:last-of-type { flex: 1 1 0; }
   .hero-cta svg { width: 14px; height: 14px; flex-shrink: 0; }
 
-  /* heading fades out, then everything moves up */
-  .intro-leaving .hero-intro { animation: introOut 0.5s ease forwards; }
-  .intro-done .hero-intro { display: none; }
-  .intro-done .hero-skill-system,
-  .intro-done .hero-cta { animation: slideUp 0.6s ease both; }
-}
-
-@keyframes introOut {
-  to { opacity: 0; transform: translateY(-16px); }
-}
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(40px); }
-  to   { opacity: 1; transform: translateY(0); }
 }
 
         /* ─── 0.0s Purple hero container ─── */
@@ -298,6 +275,41 @@ export default function Hero() {
             border-radius: 20px;
           }
         }
+          @media (max-width: 640px) {
+  .page-outer {
+    min-height: 100vh;
+    min-height: 100dvh;
+    align-items: stretch;
+  }
+
+  /* jagya badha section vache sarkhi vahechay */
+  .hero-container {
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+  }
+
+  .hero-container .hero-intro { padding-top: 4px; }
+  .hero-container .hero-skill-system,
+  .hero-container .hero-cta,
+  .hero-container .hero-cards-row { margin-top: 0; }
+
+  /* heading badha phone par 2 line ma */
+  .hero-container .hero-heading {
+    font-size: clamp(1.9rem, 10vw, 3rem);
+    max-width: 7.2em;
+  }
+}
+
+/* phone ni height pramane card ni size */
+@media (max-width: 640px) and (max-height: 820px) {
+  .hero-cards-row > * > * { zoom: 0.9; }
+  .hero-container { gap: 8px; }
+}
+
+@media (max-width: 640px) and (min-height: 901px) {
+  .hero-cards-row > * > * { zoom: 1.1; }
+}
       `}</style>
     </main>
   );

@@ -45,58 +45,81 @@ export default function MobileSkillMarquee() {
       ))}
 
       <style>{`
-        .sm-wrap { width: 100%; }
-        .sm-title {
-          margin: 0 0 8px;
-          text-align: center;
-          font-size: 13px;
-          font-weight: 700;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          color: rgba(255, 255, 255, 0.85);
-        }
-        .sm-row {
-          overflow: hidden;
-          padding: 5px 0;
-          -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
-          mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
-        }
-        .sm-track {
-          display: flex;
-          width: max-content;
-          animation: sm-scroll 32s linear infinite;
-        }
-        .sm-reverse { animation-direction: reverse; }
-        .sm-group {
-          display: flex;
-          gap: 10px;
-          margin: 0;
-          padding: 0 10px 0 0;
-          list-style: none;
-        }
-        .sm-chip {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          height: 40px;
-          padding: 0 16px;
-          border-radius: 999px;
-          background: #fff;
-          color: #1A0A2E;
-          font-size: 14px;
-          font-weight: 600;
-          white-space: nowrap;
-        }
-        .sm-chip svg { color: #8B2FD8; }
-        @keyframes sm-scroll {
-          from { transform: translateX(0); }
-          to   { transform: translateX(-50%); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .sm-row { overflow-x: auto; }
-          .sm-track { animation: none; }
-        }
-      `}</style>
+  .sm-wrap { width: 100%; }
+  .sm-title {
+    margin: 0 0 8px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.85);
+  }
+  .sm-row {
+    --sm-fade: #9d4ced; /* tamaro exact purple background color muko */
+    position: relative;
+    overflow: hidden;
+    padding: 5px 0;
+  }
+  /* mask-image ni jagya e side fade */
+  .sm-row::before,
+  .sm-row::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 14%;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .sm-row::before {
+    left: 0;
+    background: linear-gradient(to right, var(--sm-fade), transparent);
+  }
+  .sm-row::after {
+    right: 0;
+    background: linear-gradient(to left, var(--sm-fade), transparent);
+  }
+  .sm-track {
+    display: flex;
+    width: max-content;
+    animation: sm-scroll 20s linear infinite;
+    will-change: transform; /* GPU layer */
+  }
+  .sm-reverse { animation-direction: reverse; }
+  .sm-group {
+    display: flex;
+    flex-shrink: 0;
+    gap: 10px;
+    margin: 0;
+    padding: 0 10px 0 0;
+    list-style: none;
+  }
+  .sm-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    background: #fff;
+    color: #1A0A2E;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .sm-chip svg { color: #8B2FD8; }
+  @keyframes sm-scroll {
+    from { transform: translate3d(0, 0, 0); }
+    to   { transform: translate3d(-50%, 0, 0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sm-row { overflow-x: auto; }
+    .sm-track { animation: none; }
+  }
+   
+}
+`}</style>
     </div>
   );
 }

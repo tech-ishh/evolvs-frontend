@@ -47,6 +47,7 @@ const Analytics = lazy(() => import('./components/admin/Analytics.jsx'));
 const Notifications = lazy(() => import('./components/admin/Notifications.jsx'));
 const AdminSettings = lazy(() => import('./components/admin/AdminSettings.jsx'));
 const Performance = lazy(() => import('./components/admin/Performance.jsx'));
+const BookmarkPage = lazy(() => import('./components/bookmark/BookmarkPage.jsx'));
 
 function PageLoader() {
   return <div style={{ minHeight: '100vh' }} aria-busy="true" />;
@@ -213,6 +214,10 @@ function AppRoutes() {
     return <LearningPage />;
   }
 
+  if (route === '/bookmark') {
+    return <BookmarkPage />;
+  }
+
   if (route === '/profile') {
     return <ProfilePage />;
   }
@@ -220,7 +225,7 @@ function AppRoutes() {
   if (route === '/shortVideo' || route === '/image') {
     return <ReelsPage />;
   }
-  
+
   if (route === '/notifications') {
     return <NotificationsPage />;
   }

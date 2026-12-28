@@ -53,7 +53,9 @@ export default function HeroIllustration() {
   const DESIGN_W = 1020;
   const DESIGN_H = 530;
   const MOBILE_VISIBLE_W = 840; // smaller number = bigger animation
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => window.matchMedia('(max-width: 640px)').matches
+  );
   const [scale, setScale] = useState(1);
 
   useLayoutEffect(() => {
@@ -139,11 +141,6 @@ export default function HeroIllustration() {
         aria-label="Skills on Evolvs"
       >
         <MobileSkillMarquee />
-
-        {/* <div className="m-stats">
-          <FollowerCounter />
-          <SocialReaction />
-        </div> */}
 
         <style>{`
         .hero-mobile {

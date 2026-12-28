@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import SkillLoader from '../shared/SkillLoader.jsx';
 import ConnectButton from '../shared/ConnectButton.jsx';
 import usePostReactions from '../hooks/usePostReactions.js';
+import { useMuted, playWithSound } from '../../utils/videoSound.js';
 
 const ShareSheet = lazy(() => import('../shared/ShareSheet.jsx'));
 const CommentPanel = lazy(() => import('../shared/CommentPanel.jsx'));
@@ -46,7 +47,8 @@ import {
   FileText,
   RefreshCw,
   Layers,
-  ListPlus
+  ListPlus,
+  Volume2, VolumeX
 } from 'lucide-react';
 import { CURIOSITY_DOMAINS } from '../onboarding/onboardingData.js';
 import InfoTip from '../info/InfoTip.jsx';
@@ -111,7 +113,7 @@ const MAIN_NAV = [
   { id: 'home', label: 'Home', icon: Home, href: '/home' },
   { id: 'discover', label: 'Discover', icon: Compass, href: '/discover' },
   { id: 'mylearning', label: 'My Learning', icon: BookOpen, href: '/learning' },
-  // { id: 'bookmark', label: 'Bookmark', icon: Bookmark, href: '/saved' },
+  // { id: 'bookmark', label: 'Bookmark', icon: Bookmark, href: '/bookmark' },
 ];
 
 const COMMUNITY_NAV = [
@@ -660,7 +662,7 @@ export function HomeSidebar({ user, activeNav = 'home', isSidebarOpen, setIsSide
 // ─────────────────────────────────────────────────────────────────────────────
 // HEADER (top of feed)
 // ─────────────────────────────────────────────────────────────────────────────
-function HomeHeader({ user, profileAvatar, profileName, onOpenSidebar, onOpenRightSidebar, onRefresh, refreshing }) {
+export function HomeHeader({ user, profileAvatar, profileName, onOpenSidebar, onOpenRightSidebar, onRefresh, refreshing }) {
   const { bell: pendingCount, messages: messageCount } = useUnreadCounts();
 
 
@@ -852,6 +854,7 @@ function FeedVideo({ post, onDoubleLike }) {
   const [landscape, setLandscape] = useState(false);
   const [ratio, setRatio] = useState(null);
   const [shouldLoad, setShouldLoad] = useState(false);
+  const [muted, setMuted] = useMuted();
 
   // 1) start loading when within 400px of the screen
   useEffect(() => {
@@ -871,7 +874,7 @@ function FeedVideo({ post, onDoubleLike }) {
     const video = videoRef.current;
     if (!box || !video) return undefined;
     const io = new IntersectionObserver(
-      ([e]) => { e.intersectionRatio >= 0.6 ? video.play().catch(() => { }) : video.pause(); },
+      ([e]) => { e.intersectionRatio >= 0.6 ? playWithSound(video) : video.pause(); },
       { threshold: [0, 0.6] }
     );
     io.observe(box);
@@ -893,13 +896,26 @@ function FeedVideo({ post, onDoubleLike }) {
         ref={videoRef}
         src={shouldLoad ? videoSrc(post.media.src) : undefined}
         poster={post.media.poster || videoPoster(post.media.src)}
-        muted loop playsInline preload="none"
+        muted={muted}
+        loop playsInline preload="none"
         onLoadedMetadata={(e) => {
           const v = e.currentTarget;
           setLandscape(v.videoWidth > v.videoHeight);
           setRatio(v.videoWidth / v.videoHeight);
         }}
       />
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setMuted((m) => !m); }}
+        aria-label={muted ? 'Unmute' : 'Mute'}
+        style={{
+          position: 'absolute', top: 12, right: 12, width: 36, height: 36,
+          borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,.5)', color: '#fff',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 2
+        }}
+      >
+        {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+      </button>
       <span className="hp-video-badge"><Play size={12} fill="currentColor" /> Watch Short Video</span>
     </DoubleTapArea>
   );

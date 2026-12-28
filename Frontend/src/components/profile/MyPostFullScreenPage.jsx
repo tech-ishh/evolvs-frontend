@@ -14,6 +14,7 @@ import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shar
 import { enrichPost } from '../../utils/enrichPost.js';
 import { mergeById, videoSrc, videoPoster } from '../../utils/media.js';
 import SkillLoader from '../shared/SkillLoader.jsx';
+import { playWithSound, setMuted } from '../../utils/videoSound.js';
 
 const fmt = (n = 0) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n));
 const isViewable = (p) => ['image', 'video'].includes(p?.media?.type) && p?.media?.src;
@@ -280,7 +281,8 @@ export default function MyPostFullScreenPage() {
                     controls
                     controlsList="nofullscreen noremoteplayback"
                     disablePictureInPicture
-                    autoPlay
+                    onLoadedMetadata={(e) => playWithSound(e.currentTarget)}
+                    onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
                     loop
                     playsInline
                   />

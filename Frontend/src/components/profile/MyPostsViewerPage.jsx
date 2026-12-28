@@ -14,6 +14,7 @@ import { usePostReactions } from '../hooks/usePostReactions.js';
 import { enrichPost } from '../../utils/enrichPost.js';
 import { mergeById, videoSrc, videoPoster } from '../../utils/media.js';
 import SkillLoader from '../shared/SkillLoader.jsx';
+import { useMuted, playWithSound } from '../../utils/videoSound.js';
 import SeriesExploreButton, { useSeriesWarmup, getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 
 const fmt = (n = 0) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n));
@@ -59,7 +60,7 @@ function openFullScreen(postId, filter) {
 function PostVideo({ src, poster, onOpen, onLike }) {
     const boxRef = useRef(null);
     const videoRef = useRef(null);
-    const [muted, setMuted] = useState(true);
+    const [muted, setMuted] = useMuted();
     const [paused, setPaused] = useState(false);
 
 
@@ -69,7 +70,7 @@ function PostVideo({ src, poster, onOpen, onLike }) {
         if (!box || !video) return undefined;
         const io = new IntersectionObserver(
             ([e]) => {
-                if (e.intersectionRatio >= 0.6) video.play().catch(() => { });
+                if (e.intersectionRatio >= 0.6) playWithSound(video);
                 else video.pause();
             },
             { threshold: [0, 0.6] }
