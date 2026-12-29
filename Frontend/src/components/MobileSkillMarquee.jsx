@@ -45,9 +45,12 @@ export default function MobileSkillMarquee() {
       ))}
 
       <style>{`
-  .sm-wrap { width: 100%; }
+  .sm-wrap { 
+    width: 100%;
+    margin-bottom: 10px;
+  }
   .sm-title {
-    margin: 0 0 8px;
+    margin: 0 0 10px;
     text-align: center;
     font-size: 13px;
     font-weight: 700;

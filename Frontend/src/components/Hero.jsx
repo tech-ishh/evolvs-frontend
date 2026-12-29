@@ -84,7 +84,7 @@ export default function Hero() {
 
   .hero-intro { order: 1; padding: 24px 8px 0; text-align: center; }
   .hero-container .hero-skill-system { order: 2; align-self: center; margin-top: 24px; }
-  .hero-cta { order: 3; margin-top: 20px; position: relative; z-index: 10; }
+  .hero-cta { order: 3; margin-top: 20px; position: relative; z-index: 10; margin-bottom: 10px; }
   .hero-container .hero-cards-row { order: 4; }
 
   /* buttons side by side */
