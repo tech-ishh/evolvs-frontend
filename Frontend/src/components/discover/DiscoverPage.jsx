@@ -877,7 +877,7 @@ export default function DiscoverPage() {
           ) : improveCards.length === 0 ? (
             <p className="dx-muted">Add skills to your profile to get personal picks here.</p>
           ) : (
-            <div className="dx-scroll dx-skill-row">
+            <div className="dx-skill-row">
               <button
                 type="button"
                 className={`dx-skill ${connMode ? 'active' : ''}`}

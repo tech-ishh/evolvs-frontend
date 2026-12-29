@@ -1154,53 +1154,56 @@ function FeedPostBase({ post, isMostLearned, onAppreciate, onHelpful, onLearned,
 
   return (
     <article ref={trackRef} className="hp-post" aria-label={`${post.type === 'reel' ? 'Reel' : 'Post'} by ${post.creator.name}`}>
-      {/* Post header */}
+
+      {/* Post header: avatar + name + button only */}
       <div className="hp-post-header">
         <div className="hp-post-creator">
           <button
             type="button"
+            className="hp-post-avatar-btn"
             onClick={() => openUserProfile(post.creator?.id)}
             aria-label={`View ${post.creator.name}'s profile`}
-            style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', display: 'flex' }}
           >
             <Avatar src={post.creator.avatar} name={post.creator.name} size={44} />
           </button>
 
           <div className="hp-post-creator-info">
-            <div className="hp-post-creator-nameline">
-              <span
-                className="hp-post-creator-name"
-                style={{ cursor: 'pointer' }}
-                onClick={() => openUserProfile(post.creator?.id)}
-              >
-                {post.creator.name}
-              </span>              {post.type === 'reel' && (
-                <span className="hp-post-reel-badge" aria-label="Reel">
-                  <Clapperboard size={11} aria-hidden="true" />
-                  ShortVideo
-                </span>
-              )}
-            </div>
-            <span className="hp-post-creator-field">{post.creator.field} {post.timestamp}</span>
+            <span
+              className="hp-post-creator-name"
+              onClick={() => openUserProfile(post.creator?.id)}
+            >
+              {post.creator.name}
+            </span>
+            <span className="hp-post-creator-field">
+              {post.creator.field} {post.timestamp}
+            </span>
           </div>
         </div>
-        <div className="hp-post-header-right">
-          {isMostLearned && (
-            <span className="hp-trend-badge" title="One of the most learned posts">
-              <CheckCircle2 size={13} aria-hidden="true" />
-              Most Learned
-            </span>
-          )}
 
+        <div className="hp-post-header-right">
           <ConnectButton userId={post.creator?.id} name={post.creator?.name} />
         </div>
       </div>
 
-      {/* Tags */}
+      {/* Tags + badges */}
       <div className="hp-post-tags" aria-label="Post tags">
-        {post.tags.map(tag => (
+        {post.tags.map((tag) => (
           <span key={tag} className="hp-post-tag">{tag}</span>
         ))}
+
+        {post.type === 'reel' && (
+          <span className="hp-post-reel-badge">
+            <Clapperboard size={11} aria-hidden="true" />
+            ShortVideo
+          </span>
+        )}
+
+        {isMostLearned && (
+          <span className="hp-trend-badge" title="One of the most learned posts">
+            <CheckCircle2 size={13} aria-hidden="true" />
+            Most Learned
+          </span>
+        )}
       </div>
       <SeriesExploreButton
         info={seriesInfo}
@@ -2392,6 +2395,9 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
 
   const fileInputRef = useRef(null);
   const documentInputRef = useRef(null);
+  const cameraPhotoRef = useRef(null);
+  const cameraVideoRef = useRef(null);
+  const [sourceSheet, setSourceSheet] = useState(null); // 'photos' | 'short_video' | null
 
   const openSkillPicker = async () => {
     if (!validNames) {
@@ -2424,6 +2430,44 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
     }));
 
     setPreviewFiles([]);
+  };
+  const openGallery = (type) => {
+    const input = fileInputRef.current;
+    if (!input) return;
+    input.accept = type === 'photos' ? 'image/*' : 'video/*';
+    input.value = '';
+    input.click();
+  };
+
+  const openCamera = (type) => {
+    const input = type === 'photos' ? cameraPhotoRef.current : cameraVideoRef.current;
+    if (!input) return;
+    input.value = '';
+    input.click();
+  };
+
+  const chooseSource = (type) => {
+    const isIOS =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+
+    // iPhone has its own menu; desktop has no use for ours
+    if (isIOS || !isTouch) openGallery(type);
+    else setSourceSheet(type);
+  };
+
+  const openPicker = (type) => {
+    const typed = postData.content;
+    handleTypeSelect(type);
+    setCaption((prev) => prev || typed);
+
+    if (type === 'document') {
+      const input = documentInputRef.current;
+      if (input) { input.value = ''; input.click(); }
+      return;
+    }
+    chooseSource(type);
   };
 
   // ─────────────────────────────────────
@@ -2733,389 +2777,130 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   return (
     <div className="hp-composer" aria-label="Create a post">
 
-      {/* ─────────────────────────────
-          Header
-      ───────────────────────────── */}
       <div className="hp-composer-header">
-
-        <Avatar
-          src={profileAvatar || user?.avatar}
-          name={profileName || user?.name || 'You'}
-          size={38}
+        <Avatar src={profileAvatar || user?.avatar} name={profileName || user?.name || 'You'} size={40} />
+        <textarea
+          className="hp-composer-text"
+          rows={2}
+          maxLength={isMediaType ? 2200 : undefined}
+          value={isMediaType ? caption : postData.content}
+          onChange={(e) =>
+            isMediaType
+              ? setCaption(e.target.value)
+              : setPostData((p) => ({ ...p, content: e.target.value }))
+          }
+          placeholder={isMediaType ? 'Write a caption...' : 'What did you learn today?'}
+          aria-label={isMediaType ? 'Caption' : 'Write your learning'}
         />
-
-        <div className="hp-composer-body">
-
-          {/* TEXT */}
-          {!isMediaType && selectedType === 'text' && (
-            <textarea
-              name="content"
-              value={postData.content}
-              onChange={handleChange}
-              className="hp-composer-input"
-              placeholder="What did you learn today?"
-              aria-label="Write your learning"
-              rows={3}
-            />
-          )}
-
-          {/* SHORT VIDEO */}
-          {selectedType === 'short_video' && (
-            <div className="hp-composer-upload-area">
-              <p>Upload a short video</p>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Choose Video
-              </button>
-            </div>
-          )}
-
-          {/* PHOTOS */}
-          {selectedType === 'photos' && (
-            <div className="hp-composer-upload-area">
-              <p>Upload photos</p>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Choose Photos
-              </button>
-            </div>
-          )}
-
-          {/* DOCUMENT */}
-          {selectedType === "document" && (
-            <div className="hp-composer-upload-area">
-              <p>Upload a document</p>
-
-              <input
-                ref={documentInputRef}
-                type="file"
-                accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt"
-                hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0] || null;
-                  setSelectedFile(file);
-                  setPostError('');
-                }}
-              />
-
-              <button
-                type="button"
-                onClick={() => documentInputRef.current?.click()}
-              >
-                Choose Document
-              </button>
-
-              {selectedFile && <p>Selected: {selectedFile.name}</p>}
-            </div>
-          )}
-
-          {/* ARTICLE / QUESTION FORM */}
-          {isArticleForm && (
-            <div className="hp-article-form">
-              <input
-                type="text"
-                name="title"
-                value={postData.title}
-                onChange={handleChange}
-                className="hp-article-heading-input"
-                placeholder={isQuestion ? 'Question heading' : 'Article heading'}
-                maxLength={120}
-                aria-label={isQuestion ? 'Question heading' : 'Article heading'}
-              />
-
-              <input
-                type="text"
-                name="subtitle"
-                value={postData.subtitle}
-                onChange={handleChange}
-                className="hp-article-subtitle-input"
-                placeholder="Add a subtitle (optional)"
-                maxLength={200}
-                aria-label={isQuestion ? 'Question subtitle' : 'Article subtitle'}
-              />
-
-              <textarea
-                name="content"
-                value={postData.content}
-                onChange={handleChange}
-                className="hp-article-body-input"
-                placeholder={
-                  isQuestion
-                    ? 'Add details or context for your question (optional)...'
-                    : 'Write your article here...'
-                }
-                rows={8}
-                aria-label={isQuestion ? 'Question details' : 'Article body'}
-              />
-
-              <div className="hp-article-form-meta">
-                <span>
-                  {isQuestion
-                    ? `${articleWords} ${articleWords === 1 ? 'word' : 'words'}`
-                    : `${articleWords} ${articleWords === 1 ? 'word' : 'words'} · ${articleReadMins} min read`}
-                </span>
-                <span>{postData.title.length}/120</span>
-              </div>
-            </div>
-          )}
-
-          {/* ACHIEVEMENT */}
-          {!isMediaType && selectedType === 'achievement' && (
-            <>
-              <input
-                type="text"
-                name="title"
-                value={postData.title}
-                onChange={handleChange}
-                className="hp-composer-input"
-                placeholder="Achievement title"
-              />
-
-              <textarea
-                name="description"
-                value={postData.description}
-                onChange={handleChange}
-                className="hp-composer-input"
-                placeholder="Tell the community about your achievement..."
-                rows={3}
-              />
-            </>
-          )}
-
-          {/* <p className="hp-composer-placeholder">
-            Share a learning, idea, question, experience, or achievement.
-          </p> */}
-
-        </div>
       </div>
 
-      {/* ─────────────────────────────
-          Hidden File Input
-      ───────────────────────────── */}
+      <input ref={fileInputRef} type="file" accept={getAcceptType()} hidden onChange={handleFileChange} />
+      <input ref={cameraPhotoRef} type="file" accept="image/*" capture="environment" hidden onChange={handleFileChange} />
+      <input ref={cameraVideoRef} type="file" accept="video/*" capture="environment" hidden onChange={handleFileChange} />
       <input
-        ref={fileInputRef}
+        ref={documentInputRef}
         type="file"
-        accept={getAcceptType()}
-        multiple={isMultiple}
+        accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv"
         hidden
-        onChange={handleFileChange}
+        onChange={(e) => { setSelectedFile(e.target.files?.[0] || null); setPostError(''); }}
       />
 
-      {/* Caption Input - only for media posts */}
-      {['short_video', 'photos', 'document'].includes(selectedType) && (
-        <div className="hp-composer-caption">
-          <textarea
-            className="hp-composer-caption-input"
-            placeholder="Write a caption for your post..."
-            required
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            rows={3}
-            maxLength={2200}
-          />
-
-          <div className="hp-composer-caption-footer">
-            <span>{caption.length}/2200</span>
-          </div>
-        </div>
-      )}
-
-
-      {/* ─────────────────────────────
-          File Preview
-      ───────────────────────────── */}
       {previewFiles.length > 0 && (
         <div className="hp-composer-file-preview">
-          {previewFiles.map((item, index) => {
-            const isImg = item.type.startsWith('image/');
-            const isVid = item.type.startsWith('video/');
-
-            return (
-              <div className="hp-composer-file-item" key={`${item.name}-${index}`}>
-                <div
-                  className="hp-preview-open"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`View ${item.name} full size`}
-                  onClick={() => setPreviewItem({ ...item, index })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setPreviewItem({ ...item, index });
-                    }
-                  }}
-                >
-                  {isImg && <img src={item.url} alt={item.name} />}
-
-                  {isVid && (
-                    <>
-                      {/* no "controls" → no 3-dot menu on the thumbnail */}
-                      <video
-                        src={`${item.url}#t=0.1`}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        disablePictureInPicture
-                        tabIndex={-1}
-                      />
-                      <span className="hp-preview-play" aria-hidden="true">
-                        <Play size={16} fill="currentColor" />
-                      </span>
-                    </>
-                  )}
-
-                  {!isImg && !isVid && (
-                    <div className="hp-composer-document-preview">
-                      📄
-                      <span>{item.name}</span>
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); removeFile(index); }}
-                  aria-label={`Remove ${item.name}`}
-                >
-                  ×
-                </button>
+          {previewFiles.map((item, index) => (
+            <div className="hp-composer-file-item" key={item.url}>
+              <div
+                className="hp-preview-open"
+                role="button"
+                tabIndex={0}
+                aria-label={`View ${item.name}`}
+                onClick={() => setPreviewItem({ ...item, index })}
+                onKeyDown={(e) => { if (e.key === 'Enter') setPreviewItem({ ...item, index }); }}
+              >
+                {item.type.startsWith('video/') ? (
+                  <>
+                    <video src={`${item.url}#t=0.1`} muted playsInline preload="metadata" />
+                    <span className="hp-preview-play"><Play size={16} fill="currentColor" /></span>
+                  </>
+                ) : (
+                  <img src={item.url} alt={item.name} />
+                )}
               </div>
-            );
-          })}
+              <button type="button" onClick={() => removeFile(index)} aria-label={`Remove ${item.name}`}>×</button>
+            </div>
+          ))}
+          <span className="hp-file-size-note">{totalMB.toFixed(1)} MB</span>
         </div>
       )}
-      {previewFiles.length > 0 && (
-        <p className="hp-file-size-note">
-          {totalMB.toFixed(1)} MB selected
-          {selectedType === 'short_video' && totalMB > 50 && ' · large video, upload may take a while'}
-        </p>
-      )}
-      {/* ─────────────────────────────
-          Content Types
-      ───────────────────────────── */}
-      {/* Choose Skill */}
-      <div className="hp-composer-skill-row">
-        <button
-          type="button"
-          className="hp-choose-skill-btn"
-          onClick={openSkillPicker}
-        >
-          <Tag size={14} aria-hidden="true" />
-          {selectedSkills.length ? 'Change Skill' : 'Choose Skill'}
-        </button>
 
+      {selectedFile && (
+        <div className="hp-composer-doc-chip">
+          <FileText size={16} />
+          <span>{selectedFile.name}</span>
+          <button type="button" onClick={() => setSelectedFile(null)} aria-label="Remove document">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      <div className="hp-composer-skill-row">
+        <button type="button" className="hp-choose-skill-btn" onClick={openSkillPicker}>
+          <Tag size={14} /> {selectedSkills.length ? 'Change Skill' : 'Choose Skill'}
+        </button>
         {selectedSkills.map((s) => (
           <span key={s} className="hp-selected-skill">
             {s}
-            <button
-              type="button"
-              onClick={() => setSelectedSkills((prev) => prev.filter((x) => x !== s))}
-              aria-label={`Remove ${s}`}
-            >
+            <button type="button" onClick={() => setSelectedSkills((p) => p.filter((x) => x !== s))} aria-label={`Remove ${s}`}>
               <X size={12} />
             </button>
           </span>
         ))}
-      </div>
-      <div className="hp-composer-types">
-
-        {COMPOSER_TYPES.map(({ label, type, icon }) => (
-          <button
-            key={type}
-            type="button"
-            className={`hp-composer-type-btn ${selectedType === type
-              ? 'active'
-              : ''
-              }`}
-            onClick={() => handleTypeSelect(type)}
-            style={{ fontSize: "14px" }}
-            aria-label={`Create ${label}`}
-          >
-            <span aria-hidden="true">
-              {icon}
-            </span>
-
-            {label}
-          </button>
-        ))}
         {['photos', 'short_video'].includes(selectedType) && (
           <div className="hp-series-row">
-            <button
-              type="button"
-              className="hp-series-row-main"
-              onClick={() => setShowSeriesSheet(true)}
-            >
-              <ListPlus size={20} aria-hidden="true" />
+            <button type="button" className="hp-series-row-main" onClick={() => setShowSeriesSheet(true)}>
+              <ListPlus size={18} />
               <span className="hp-series-row-text">
-                {selectedSeries ? selectedSeries.seriesName : 'Add to a series'}
-                {selectedSeries && <small>Part {selectedSeries.partNumber}</small>}
+                {selectedSeries ? `${selectedSeries.seriesName} · Part ${selectedSeries.partNumber}` : 'Add to a series'}
               </span>
-              <ChevronRight size={18} aria-hidden="true" />
             </button>
-
             {selectedSeries && (
-              <button
-                type="button"
-                className="hp-series-row-remove"
-                onClick={() => setSelectedSeries(null)}
-                aria-label="Remove from series"
-              >
-                <X size={16} aria-hidden="true" />
+              <button type="button" className="hp-series-row-remove" onClick={() => setSelectedSeries(null)} aria-label="Remove from series">
+                <X size={14} />
               </button>
             )}
           </div>
         )}
       </div>
 
-      {/* ─────────────────────────────
-          Footer
-      ───────────────────────────── */}
-      <div className="hp-composer-footer">
+      {postError && <p className="hp-composer-error" role="alert">{postError}</p>}
+      {isPosting && uploadPct > 0 && (
+        <div className="hp-upload-bar"><div className="hp-upload-fill" style={{ width: `${uploadPct}%` }} /></div>
+      )}
 
-        {postError && (
-          <p
-            role="alert"
-            style={{
-              color: '#dc2626',
-              fontSize: 13,
-              marginTop: 8,
-            }}
-          >
-            {postError}
-          </p>
-        )}
-
-        <div className="hp-composer-footer">
-          {isPosting && uploadPct > 0 && (
-            <div className="hp-upload-bar" aria-hidden="true">
-              <div className="hp-upload-fill" style={{ width: `${uploadPct}%` }} />
-            </div>
-          )}
-          <button
-            type="button"
-            className="hp-composer-post-btn"
-            onClick={handlePost}
-            disabled={
-              isPosting ||
-              (isMediaType && !caption.trim())
-            }
-          >
-            {isPosting
-              ? uploadPhase === 'processing'
-                ? 'Processing…'
-                : uploadPct > 0
-                  ? `Uploading ${uploadPct}%`
-                  : 'Posting...'
-              : 'Post'}
-          </button>
+      <div className="hp-composer-bar">
+        <div className="hp-composer-types">
+          {COMPOSER_TYPES.map(({ label, type, icon }) => (
+            <button
+              key={type}
+              type="button"
+              className={`hp-composer-type-btn ${selectedType === type ? 'active' : ''}`}
+              onClick={() => openPicker(type)}
+              disabled={isPosting}
+            >
+              {icon} <span>{label}</span>
+            </button>
+          ))}
         </div>
-
+        <button
+          type="button"
+          className="hp-composer-post-btn"
+          onClick={handlePost}
+          disabled={isPosting || (isMediaType && !caption.trim())}
+        >
+          {isPosting
+            ? uploadPhase === 'processing' ? 'Processing…' : uploadPct > 0 ? `${uploadPct}%` : 'Posting...'
+            : 'Post'}
+        </button>
       </div>
       {showSeriesSheet && (
         <div
@@ -3157,6 +2942,20 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           </div>
         </div>
       )}
+      {sourceSheet && createPortal(
+        <div className="hp-source-overlay" onClick={() => setSourceSheet(null)}>
+          <div className="hp-source-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={() => { openCamera(sourceSheet); setSourceSheet(null); }}>
+              {sourceSheet === 'photos' ? '📷 Take Photo' : '🎥 Record Video'}
+            </button>
+            <button type="button" onClick={() => { openGallery(sourceSheet); setSourceSheet(null); }}>
+              🖼️ Choose from Gallery
+            </button>
+            <button type="button" onClick={() => setSourceSheet(null)}>Cancel</button>
+          </div>
+        </div>,
+        document.body
+      )}
       {/* Skill picker popup */}
       {showSkillPicker && (
         <SkillPickerModal
@@ -3172,7 +2971,7 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           onClose={() => setPreviewItem(null)}
           onChooseAnother={() => {
             removeFile(previewItem.index);
-            fileInputRef.current?.click();
+            chooseSource(selectedType);
           }}
         />
       )}

@@ -221,7 +221,7 @@ export default function GlobalSearch({ inline = false, showConnect = false, auto
           type="search"
           value={query}
           autoFocus={autoFocus}
-          placeholder={`Search ${typeLabel}...`}
+          placeholder="Search people, posts, skills, and series..."
           aria-label={`Search ${typeLabel}`}
           onFocus={() => setOpen(true)}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); closeSkill(); }}

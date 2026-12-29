@@ -20,7 +20,7 @@
 
 /* ── Sidebar (desktop) ── */
 .lp-sidebar{display:flex;flex-direction:column;gap:28px;padding:24px 14px;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto}
-.lp-logo{height:34px;width:auto;max-width:150px;align-self:flex-start;margin-left:8px;object-fit:contain}
+.lp-logo{width:auto;max-width:150px;align-self:flex-start;margin-left:8px;object-fit:contain}
 .lp-sidebar nav{display:flex;flex-direction:column;gap:4px}
 .lp-nav-item{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:none;border-radius:10px;background:none;color:var(--text-2);font-size:14px;font-weight:500;text-align:left;transition:background .2s,color .2s}
 .lp-nav-item:hover{background:var(--accent-soft);color:var(--accent)}

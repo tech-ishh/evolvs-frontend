@@ -33,29 +33,6 @@
   z-index: 100;
 }
 
-.mp-nav-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 28px;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: transform 0.2s ease;
-}
-
-.mp-nav-logo:hover {
-  transform: scale(1.06);
-}
-
-.mp-nav-logo span {
-  font-family: 'Anton', sans-serif;
-  color: #AA45F5;
-  font-size: 15px;
-  letter-spacing: 0.5px;
-}
 
 .mp-nav-items {
   display: flex;
@@ -1181,8 +1158,12 @@
   margin-bottom: 28px;
   padding: 0 4px;
 }
+.mp-nav-logo{
+  width: 150px;
+  margin-bottom: 10px;
+}
 
-.mp-mobile-nav-header .mp-nav-logo {
+.mp-mobile-nav-header{
   margin: 0;
 }
 
