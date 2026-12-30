@@ -588,14 +588,12 @@
 .mp-msg-row.them .mp-bubble {
   background: #ffffff;
   color: #09030F;
-  border-bottom-left-radius: 4px;
   box-shadow: 0 1px 4px rgba(9, 3, 15, 0.06);
 }
 
 .mp-msg-row.me .mp-bubble {
   background: #AA45F5;
   color: #ffffff;
-  border-bottom-right-radius: 4px;
 }
 
 .mp-msg-meta {
@@ -1603,4 +1601,38 @@
     gap: 0;
     flex-shrink: 0;
   }
+}
+/* fully rounded text bubbles */
+.mp-layout .mp-msg-row.me .mp-bubble,
+.mp-layout .mp-msg-row.them .mp-bubble {
+  border-radius: 20px;
+}
+
+/* single photo: no purple/white background around it */
+.mp-layout .mp-msg-row .mp-bubble.mp-bubble-att:has(.mp-att-img-link) {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+}
+
+.mp-layout .mp-bubble-att .mp-att-img {
+  border-radius: 18px;
+}
+
+/* if the photo has a caption, give only the text a bubble */
+.mp-layout .mp-bubble-att:has(.mp-att-img-link) > div {
+  margin-top: 6px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: var(--mp-bubble);
+}
+
+.mp-layout .mp-msg-row.them .mp-bubble-att:has(.mp-att-img-link) > div {
+  background: var(--mp-soft);
+}
+
+/* softer corners on grid photos too */
+.mp-layout .mp-tile {
+  border-radius: 14px;
 }

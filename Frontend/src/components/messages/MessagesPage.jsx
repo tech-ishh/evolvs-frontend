@@ -2,8 +2,8 @@ import React, { Fragment, useState, useRef, useEffect, useCallback } from 'react
 import {
   Home, Compass, BookOpen, MessageCircle, User,
   LogOut, Search, Pin,
-  Image, Send, ChevronLeft,
-  CheckCheck, Check, X, Menu, Plus, FileText, Film, Download
+  Image, ChevronLeft,
+  CheckCheck, Check, X, Menu, Plus, FileText, Download
 } from 'lucide-react';
 import { authService } from '../../services/authService.js';
 import {
@@ -15,8 +15,9 @@ import { isMessageNotification } from '../../components/hooks/useNotificationCou
 import { navigate } from '../../utils/navigate.js';
 import SkillLoader from '../shared/SkillLoader.jsx';
 import './MessagesPage.css';
-
-
+import './MessagesTheme.css';
+import ChatComposer from './ChatComposer.jsx';
+import PhotoGrid, { groupPhotos } from './PhotoGrid.jsx';
 
 // ─── Avatar with image fallback ────────────────────────────────────────────────
 function ConvAvatar({ src, name, size = 46, online = false }) {
@@ -255,6 +256,8 @@ function MessageBubble({ msg, conv }) {
       <div className="mp-msg-content">
         {msg.type === 'learning-card' ? (
           <LearningGoalCard card={msg.card} />
+        ) : msg.photos ? (
+          <PhotoGrid photos={msg.photos} caption={msg.text} />
         ) : (
           <div
             className={`mp-bubble${msg.attachment ? ' mp-bubble-att' : ''}${!msg.attachment && isEmojiOnly(msg.text) ? ' mp-bubble-emoji' : ''
@@ -275,241 +278,7 @@ function MessageBubble({ msg, conv }) {
   );
 }
 
-// ─── Message Composer ─────────────────────────────────────────────────────────
-const MAX_MB = { image: 10, video: 50, document: 20 }; // match your backend limits
 
-function MessageComposer({ onSend, onSendFile }) {
-  const [text, setText] = useState('');
-  const textareaRef = useRef(null);
-  const imageInputRef = useRef(null);
-  const docInputRef = useRef(null);
-
-  const [notice, setNotice] = useState('');
-  const noticeTimer = useRef(null);
-  const [pending, setPending] = useState(null); // { file, kind, previewUrl }
-
-  const [showEmoji, setShowEmoji] = useState(false);
-  const emojiWrapRef = useRef(null);
-
-  const [attachOpen, setAttachOpen] = useState(false);
-  const attachWrapRef = useRef(null);
-
-  const showNotice = useCallback((msg) => {
-    setNotice(msg);
-    clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(''), 3000);
-  }, []);
-
-  useEffect(() => () => clearTimeout(noticeTimer.current), []);
-
-  // free the preview blob when it is replaced/removed
-  useEffect(() => () => {
-    if (pending?.previewUrl) URL.revokeObjectURL(pending.previewUrl);
-  }, [pending]);
-
-  // close emoji picker on outside click / Escape
-  useEffect(() => {
-    if (!showEmoji) return;
-    const onDown = (e) => {
-      if (emojiWrapRef.current && !emojiWrapRef.current.contains(e.target)) setShowEmoji(false);
-    };
-    const onKey = (e) => e.key === 'Escape' && setShowEmoji(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [showEmoji]);
-
-  // close attach menu on outside click / Escape
-  useEffect(() => {
-    if (!attachOpen) return;
-    const onDown = (e) => {
-      if (attachWrapRef.current && !attachWrapRef.current.contains(e.target)) setAttachOpen(false);
-    };
-    const onKey = (e) => e.key === 'Escape' && setAttachOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('touchstart', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('touchstart', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [attachOpen]);
-
-  const handlePick = (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = ''; // allows picking the same file again
-    if (!file) return;
-
-    const kind = getFileKind(file);
-    if (file.size > MAX_MB[kind] * 1024 * 1024) {
-      showNotice(`${kind} must be under ${MAX_MB[kind]} MB`);
-      return;
-    }
-    setPending({ file, kind, previewUrl: kind === 'image' ? URL.createObjectURL(file) : '' });
-    textareaRef.current?.focus();
-  };
-
-  const resetBox = () => {
-    setText('');
-    setShowEmoji(false);
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
-  };
-
-  const handleSend = useCallback(async () => {
-    const trimmed = text.trim();
-
-    if (pending) {
-      const { file } = pending;
-      setPending(null);
-      resetBox();
-      try {
-        await onSendFile(file, trimmed);
-      } catch (err) {
-        showNotice(err?.message || 'Upload failed');
-      }
-      return;
-    }
-
-    if (!trimmed) return;
-    onSend(trimmed);
-    resetBox();
-  }, [text, pending, onSend, onSendFile, showNotice]);
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  };
-
-  const handleInput = (e) => {
-    setText(e.target.value);
-    const el = textareaRef.current;
-    if (el) {
-      el.style.height = 'auto';
-      el.style.height = Math.min(el.scrollHeight, 120) + 'px';
-    }
-  };
-
-  const handleEmojiClick = (emojiData) => {
-    const emoji = emojiData.emoji;
-    const el = textareaRef.current;
-    const start = el?.selectionStart ?? text.length;
-    const end = el?.selectionEnd ?? text.length;
-    setText((prev) => prev.slice(0, start) + emoji + prev.slice(end));
-    requestAnimationFrame(() => {
-      if (!el) return;
-      el.focus();
-      const pos = start + emoji.length;
-      el.setSelectionRange(pos, pos);
-    });
-  };
-
-  return (
-    <div className="mp-composer">
-      {notice && (
-        <div className="mp-coming-soon" role="status" aria-live="polite">{notice}</div>
-      )}
-
-      {/* selected file preview */}
-      {pending && (
-        <div className="mp-pending">
-          {pending.kind === 'image' ? (
-            <img src={pending.previewUrl} alt="" className="mp-pending-thumb" />
-          ) : (
-            <span className="mp-pending-ico">
-              {pending.kind === 'video' ? <Film size={20} /> : <FileText size={20} />}
-            </span>
-          )}
-          <span className="mp-pending-name">{pending.file.name}</span>
-          <button type="button" className="mp-pending-x" onClick={() => setPending(null)} aria-label="Remove file">
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
-      {/* hidden file inputs */}
-      <input
-        ref={docInputRef}
-        type="file"
-        hidden
-        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
-        onChange={handlePick}
-      />
-      <input
-        ref={imageInputRef}
-        type="file"
-        hidden
-        accept="image/*,video/*"
-        onChange={handlePick}
-      />
-
-      <div className="mp-composer-inner">
-        {/* + button with attach menu */}
-        <div className="mp-attach-wrap" ref={attachWrapRef}>
-          <button
-            type="button"
-            className={`mp-attach-btn${attachOpen ? ' open' : ''}`}
-            aria-label="Attach"
-            aria-expanded={attachOpen}
-            onClick={() => { setAttachOpen((v) => !v); setShowEmoji(false); }}
-          >
-            <Plus size={22} />
-          </button>
-
-          {attachOpen && (
-            <div className="mp-attach-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => { setAttachOpen(false); imageInputRef.current?.click(); }}
-              >
-                <span className="mp-attach-ico photo"><Image size={18} /></span>
-                Photo or video
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => { setAttachOpen(false); docInputRef.current?.click(); }}
-              >
-                <span className="mp-attach-ico doc"><FileText size={18} /></span>
-                Document
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* text field with emoji button inside */}
-        <div className="mp-composer-field">
-          <textarea
-            ref={textareaRef}
-            className="mp-composer-textarea"
-            placeholder={pending ? 'Add a caption…' : 'Write a message...'}
-            value={text}
-            onChange={handleInput}
-            onKeyDown={handleKeyDown}
-            rows={1}
-            aria-label="Message input"
-          />
-        </div>
-
-        <button
-          type="button"
-          className="mp-send-btn"
-          onClick={handleSend}
-          disabled={!text.trim() && !pending}
-          aria-label="Send message"
-        >
-          <Send size={18} />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 // ─── New Chat Panel (search connections → start conversation) ─────────────────
 function NewChatPanel({ onPick, onClose }) {
@@ -728,9 +497,9 @@ function ChatWindow({
           <p style={{ textAlign: 'center', fontSize: 13, color: 'rgba(9,3,15,0.4)' }}>No messages found</p>
         )}
 
-        {visible.map((msg, i) => {
+        {groupPhotos(visible).map((msg, i, list) => {
           const key = dayKey(msg.createdAt);
-          const showDate = key && key !== dayKey(visible[i - 1]?.createdAt);
+          const showDate = key && key !== dayKey(list[i - 1]?.createdAt);
 
           return (
             <Fragment key={msg.id}>
@@ -747,7 +516,7 @@ function ChatWindow({
         <div ref={endRef} />
       </div>
 
-      <MessageComposer onSend={onSend} onSendFile={onSendFile} />
+      <ChatComposer key={conv.id} onSend={onSend} onSendFile={onSendFile} />
     </div>
   );
 }
