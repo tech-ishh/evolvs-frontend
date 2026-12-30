@@ -991,25 +991,25 @@ function ProfileHero({ profile, user, identities, showToast, onOpenSettings, pos
           <div className="pp-hero-role-row">
             {roleName && (
               <span className="pp-hero-role-badge">
-                <Briefcase size={11} aria-hidden="true" />
+                <Briefcase size={15} aria-hidden="true" />
                 {roleName}
               </span>
             )}
             {countryName && (
               <span className="pp-hero-country">
-                <MapPin size={12} aria-hidden="true" />
+                <MapPin size={20} aria-hidden="true" />
                 {countryName}
               </span>
             )}
             {genderLabel && (
               <span className="pp-hero-country">
-                <User size={12} aria-hidden="true" />
+                <User size={20} aria-hidden="true" />
                 {genderLabel}
               </span>
             )}
             {college?.name && (
-              <span className="pp-hero-country">
-                <GraduationCap size={12} aria-hidden="true" />
+              <span className="pp-hero-country" style={{marginBottom:"9px"}}>
+                <GraduationCap size={20} aria-hidden="true" />
                 {college.name}
               </span>
             )}
