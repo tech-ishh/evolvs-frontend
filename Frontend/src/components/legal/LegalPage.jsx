@@ -14,22 +14,22 @@ const CONTENT = {
   // ═════════════════════════ TERMS OF USE ═════════════════════════
   terms: {
     title: 'Terms of Use',
-    updated: 'Effective Date: [Insert launch date]  ·  Last Updated: [Insert date]',
+    updated: 'Effective Date: 5/1/2027  ·  Last Updated: 5/1/2027',
     sections: [
       {
         heading: '1. Introduction',
         blocks: [
-          p(`Welcome to EVOLV.`),
-          p(`EVOLV ("EVOLV", "we", "us", or "our") is a skill-based social networking platform designed to help people explore their interests, share knowledge, develop skills, discover ideas, and learn from one another.`),
-          p(`These Terms of Use ("Terms") govern your access to and use of the EVOLV website, mobile applications, features, and related services (collectively, the "Platform").`),
-          p(`The Platform is operated by [Full Legal Name of Operating Entity], having its registered office at [Registered Address, India].`),
+          p(`Welcome to EVOLVS.`),
+          p(`EVOLVS ("EVOLVS", "we", "us", or "our") is a skill-based social networking platform designed to help people explore their interests, share knowledge, develop skills, discover ideas, and learn from one another.`),
+          p(`These Terms of Use ("Terms") govern your access to and use of the EVOLVS website, mobile applications, features, and related services (collectively, the "Platform").`),
+          p(`The Platform is operated by Evolvs Growth Networking Private Limited, having its registered office at [Registered Address, India].`),
           p(`By creating an account, accessing, or using the Platform, you agree to these Terms and our Privacy Policy. If you do not agree, you must not use the Platform.`),
         ],
       },
       {
         heading: '2. Eligibility and Accounts',
         blocks: [
-          p(`2.1 You must be at least 18 years old to create an account or use EVOLV under this version of the Terms.`),
+          p(`2.1 You must be at least 18 years old to create an account or use EVOLVS under this version of the Terms.`),
           p(`2.2 You agree to provide accurate, current, and complete information during registration and to keep your account information reasonably up to date.`),
           p(`2.3 You are responsible for maintaining the confidentiality of your login credentials and for activities conducted through your account, subject to applicable law.`),
           p(`2.4 You must promptly notify us if you suspect unauthorized access to your account.`),
@@ -38,9 +38,9 @@ const CONTENT = {
         ],
       },
       {
-        heading: '3. Purpose of EVOLV',
+        heading: '3. Purpose of EVOLVS',
         blocks: [
-          p(`EVOLV is intended to support meaningful discovery, learning, creativity, and personal development.`),
+          p(`EVOLVS is intended to support meaningful discovery, learning, creativity, and personal development.`),
           p(`The Platform may provide features such as:`),
           ul([
             `Profiles describing your interests, skills, experiences, and learning goals.`,
@@ -52,16 +52,16 @@ const CONTENT = {
             `Additional community, communication, or learning features introduced over time.`,
           ]),
           p(`Available features may vary by version, location, and account eligibility.`),
-          p(`EVOLV is not an educational institution, accreditation authority, or professional licensing body. Unless expressly stated otherwise, skills displayed on profiles are not independently certified or guaranteed by EVOLV.`),
+          p(`EVOLVS is not an educational institution, accreditation authority, or professional licensing body. Unless expressly stated otherwise, skills displayed on profiles are not independently certified or guaranteed by EVOLVS.`),
         ],
       },
       {
         heading: '4. User Content and Ownership',
         blocks: [
-          p(`4.1 "User Content" means content you submit, upload, publish, transmit, or otherwise make available through EVOLV, including text, images, videos, comments, profile information, and other materials.`),
+          p(`4.1 "User Content" means content you submit, upload, publish, transmit, or otherwise make available through EVOLVS, including text, images, videos, comments, profile information, and other materials.`),
           p(`4.2 You retain ownership of your User Content, subject to the rights you grant under these Terms and the rights of any third parties.`),
           p(`4.3 By submitting User Content, you grant EVOLV a non-exclusive, worldwide, royalty-free license to host, store, reproduce, process, adapt for technical compatibility, display, distribute, and make that content available as reasonably necessary to operate, secure, moderate, improve, and provide the Platform's features.`),
-          p(`4.4 This license is limited to the purposes described in these Terms and our Privacy Policy. It does not transfer ownership of your content to EVOLV.`),
+          p(`4.4 This license is limited to the purposes described in these Terms and our Privacy Policy. It does not transfer ownership of your content to EVOLVS.`),
           p(`4.5 The license continues for as long as reasonably necessary to provide the relevant service, comply with legal obligations, resolve disputes, and maintain legitimate security or operational records. Content may remain in backups or in other users' interactions for a limited period after deletion, where technically necessary or legally permitted.`),
           p(`4.6 You represent that you own your User Content or have the permissions, licenses, and other rights necessary to upload and share it.`),
           p(`4.7 You must not upload content that infringes copyright, trademarks, privacy rights, publicity rights, or other legal rights.`),
@@ -73,7 +73,7 @@ const CONTENT = {
         blocks: [
           p(`5.1 Certain profiles, posts, comments, and other content may be visible to other users or publicly accessible, depending on the Platform's features and your settings.`),
           p(`5.2 You should not assume that public content is private or that other users will keep shared information confidential.`),
-          p(`5.3 Other users may copy, capture, download, quote, or redistribute content where the Platform or applicable technology permits it. EVOLV cannot guarantee that content shared with others can be completely recalled.`),
+          p(`5.3 Other users may copy, capture, download, quote, or redistribute content where the Platform or applicable technology permits it. EVOLVS cannot guarantee that content shared with others can be completely recalled.`),
           p(`5.4 Before publishing, consider whether your content includes personal information, confidential material, or information about another person.`),
           p(`5.5 Your privacy settings may control some visibility, but they may not override content that has already been shared, lawfully retained, or independently copied by others.`),
         ],
@@ -81,7 +81,7 @@ const CONTENT = {
       {
         heading: '6. Acceptable Use',
         blocks: [
-          p(`You agree to use EVOLV lawfully and respectfully.`),
+          p(`You agree to use EVOLVS lawfully and respectfully.`),
           p(`You must not:`),
           ul([
             `a. Harass, threaten, stalk, intimidate, or repeatedly target another user.`,
@@ -91,7 +91,7 @@ const CONTENT = {
             `e. Impersonate another person, fabricate credentials, or misrepresent your skills with the intent to deceive.`,
             `f. Infringe intellectual property rights or misuse another person's personal information.`,
             `g. Spam users, manipulate engagement, operate deceptive accounts, or artificially distort recommendations or skill recognition.`,
-            `h. Use bots, scraping tools, or automated methods to access or collect data from EVOLV without our authorization, except where applicable law permits such activity.`,
+            `h. Use bots, scraping tools, or automated methods to access or collect data from EVOLVS without our authorization, except where applicable law permits such activity.`,
             `i. Attempt to bypass access controls, interfere with Platform security, introduce malicious code, or disrupt the service.`,
             `j. Reverse engineer or misuse our systems except to the extent such restrictions are prohibited by applicable law.`,
             `k. Use the Platform to conduct scams, phishing, fraud, or unauthorized commercial solicitation.`,
@@ -104,10 +104,10 @@ const CONTENT = {
       {
         heading: '7. Content Moderation and Platform Safety',
         blocks: [
-          p(`7.1 EVOLV may use automated systems, AI models, user reports, and human review to detect potentially harmful content and enforce Platform policies.`),
+          p(`7.1 EVOLVS may use automated systems, AI models, user reports, and human review to detect potentially harmful content and enforce Platform policies.`),
           p(`7.2 Moderation may involve classifying content, assessing potential policy violations, limiting distribution, adding warnings, requesting edits, removing content, restricting features, or suspending accounts.`),
           p(`7.3 Automated moderation systems may make mistakes. Where appropriate and available, users may report a decision and request review through the Platform or our published support channels.`),
-          p(`7.4 We may remove or restrict content that violates these Terms, our Community Guidelines, or applicable law. We may also take action where reasonably necessary to protect users, investigate abuse, comply with lawful orders, or preserve the security of EVOLV.`),
+          p(`7.4 We may remove or restrict content that violates these Terms, our Community Guidelines, or applicable law. We may also take action where reasonably necessary to protect users, investigate abuse, comply with lawful orders, or preserve the security of EVOLVS.`),
           p(`7.5 Where required by law, we will provide notices, reasons, complaint mechanisms, or review opportunities within the applicable scope and timelines.`),
           p(`7.6 We do not guarantee that every harmful, misleading, or prohibited item will be identified before it becomes visible.`),
         ],
@@ -115,7 +115,7 @@ const CONTENT = {
       {
         heading: '8. AI Features and Recommendations',
         blocks: [
-          p(`8.1 EVOLV may use AI-assisted systems to analyze permitted profile information, declared interests, skills, learning goals, and content to provide discovery, classification, moderation, or recommendation features.`),
+          p(`8.1 EVOLVS may use AI-assisted systems to analyze permitted profile information, declared interests, skills, learning goals, and content to provide discovery, classification, moderation, or recommendation features.`),
           p(`8.2 AI-generated skill suggestions and classifications are estimates. They may be incomplete, inaccurate, or outdated and should not be treated as professional assessments, verified qualifications, or definitive statements about a person.`),
           p(`8.3 Recommendations are intended to help users discover relevant people, subjects, and content. They do not guarantee the accuracy, quality, safety, or suitability of recommended material.`),
           p(`8.4 You must not treat AI-generated information as a substitute for independent judgment or professional advice.`),
@@ -123,17 +123,17 @@ const CONTENT = {
         ],
       },
       {
-        heading: '9. Intellectual Property of EVOLV',
+        heading: '9. Intellectual Property of EVOLVS',
         blocks: [
           p(`The Platform, including its software, interface, design, branding, logos, visual elements, documentation, and original features, is owned by or licensed to EVOLV and is protected by applicable intellectual property laws.`),
           p(`Except as expressly permitted by law or by written authorization, you may not copy, reproduce, distribute, modify, sell, or commercially exploit EVOLV's protected materials.`),
-          p(`No ownership rights in EVOLV's intellectual property are transferred to you through use of the Platform.`),
+          p(`No ownership rights in EVOLVS's intellectual property are transferred to you through use of the Platform.`),
         ],
       },
       {
         heading: '10. Third-Party Services and Links',
         blocks: [
-          p(`EVOLV may integrate with or link to third-party services, websites, hosting providers, analytics tools, or other technologies.`),
+          p(`EVOLVS may integrate with or link to third-party services, websites, hosting providers, analytics tools, or other technologies.`),
           p(`Third-party services may operate under their own terms and privacy policies. We are not responsible for third-party services that we do not control, except to the extent responsibility cannot be excluded under applicable law.`),
           p(`Your use of those services is subject to their applicable terms.`),
         ],
@@ -151,7 +151,7 @@ const CONTENT = {
       {
         heading: '12. Account Suspension and Termination',
         blocks: [
-          p(`12.1 You may stop using EVOLV and request account deletion through the available account settings or by contacting us.`),
+          p(`12.1 You may stop using EVOLVS and request account deletion through the available account settings or by contacting us.`),
           p(`12.2 We may restrict, suspend, or terminate an account when reasonably necessary because of a serious or repeated violation of these Terms, unlawful activity, security risks, fraud, or a legal obligation.`),
           p(`12.3 Where appropriate and legally permitted, we may provide notice of the action and an opportunity to appeal.`),
           p(`12.4 On account termination, your access to the Platform will cease. Your content and personal data will be handled according to our Privacy Policy, applicable retention requirements, and any necessary legal or security exceptions.`),
@@ -161,7 +161,7 @@ const CONTENT = {
       {
         heading: '13. Disclaimers',
         blocks: [
-          p(`To the extent permitted by applicable law, EVOLV is provided on an "as available" basis.`),
+          p(`To the extent permitted by applicable law, EVOLVS is provided on an "as available" basis.`),
           p(`We do not guarantee that:`),
           ul([
             `User-generated content is accurate, complete, or reliable.`,
@@ -177,7 +177,7 @@ const CONTENT = {
       {
         heading: '14. Limitation of Liability',
         blocks: [
-          p(`To the maximum extent permitted by applicable law, EVOLV will not be liable for indirect, incidental, special, or consequential losses arising from use of the Platform, including loss of profits, opportunities, or data, where such exclusions are legally permissible.`),
+          p(`To the maximum extent permitted by applicable law, EVOLVS will not be liable for indirect, incidental, special, or consequential losses arising from use of the Platform, including loss of profits, opportunities, or data, where such exclusions are legally permissible.`),
           p(`Nothing in these Terms excludes or limits liability for fraud, willful misconduct, or any liability that cannot be excluded or limited under applicable law.`),
           p(`Any other limitation of liability must be interpreted consistently with mandatory legal protections applicable to you.`),
         ],
@@ -202,11 +202,11 @@ const CONTENT = {
         blocks: [
           p(`For account issues, content complaints, legal notices, or questions about these Terms, contact:`),
           ul([
-            `Operating Entity: [Full Legal Name]`,
-            `Address: [Registered Office Address]`,
-            `General Support: [Support Email]`,
-            `Grievance Officer: [Name, once appointed]`,
-            `Grievance Email: [Dedicated Grievance Email]`,
+            `Operating Entity: EVOLVS GROWTH NETWORKING PVT LTD.`,
+            // `Address: [Registered Office Address]`,
+            `General Support: evolvsco@gmail.com`,
+            // `Grievance Officer: [Name, once appointed]`,
+            // `Grievance Email: [Dedicated Grievance Email]`,
           ]),
           p(`Where required by applicable law, complaints will be acknowledged, processed, and resolved within the applicable statutory timelines.`),
         ],
@@ -217,7 +217,7 @@ const CONTENT = {
           p(`If any provision of these Terms is found unenforceable, the remaining provisions will continue to apply to the extent legally permissible.`),
           p(`Our failure to enforce a provision does not constitute a waiver of our rights.`),
           p(`You may not transfer your rights or obligations under these Terms without our consent, except where permitted by law. We may transfer our rights and obligations as part of a lawful business restructuring or transfer, subject to applicable law.`),
-          p(`These Terms, together with the Privacy Policy and any applicable supplementary policies, govern your use of EVOLV.`),
+          p(`These Terms, together with the Privacy Policy and any applicable supplementary policies, govern your use of EVOLVS.`),
         ],
       },
     ],
@@ -226,22 +226,22 @@ const CONTENT = {
   // ═════════════════════════ PRIVACY POLICY ═════════════════════════
   privacy: {
     title: 'Privacy Policy',
-    updated: 'Effective Date: [Insert launch date]  ·  Last Updated: [Insert date]',
+    updated: 'Effective Date: 5/1/2027 ·  Last Updated: 5/1/2027',
     sections: [
       {
         heading: '1. Introduction',
         blocks: [
-          p(`EVOLV ("EVOLV", "we", "us", or "our") respects your privacy and is committed to handling personal data responsibly.`),
+          p(`EVOLVS ("EVOLVS", "we", "us", or "our") respects your privacy and is committed to handling personal data responsibly.`),
           p(`This Privacy Policy explains how we collect, use, disclose, store, and protect information when you access or use the EVOLV website, mobile applications, and related services (collectively, the "Platform").`),
-          p(`EVOLV is a skill-based social networking platform designed to encourage learning, curiosity, meaningful discovery, and personal development.`),
-          p(`The Platform is operated by [Full Legal Name of Operating Entity], having its registered office at [Registered Address, India].`),
-          p(`By using EVOLV, you acknowledge that you have been provided access to this Privacy Policy. Where consent is required for particular processing, we will request that consent separately in accordance with applicable law.`),
+          p(`EVOLVS is a skill-based social networking platform designed to encourage learning, curiosity, meaningful discovery, and personal development.`),
+          p(`The Platform is operated by Evolvs Growth Networking Private Limited, having its registered office at Bhavnagar, India.`),
+          p(`By using EVOLVS, you acknowledge that you have been provided access to this Privacy Policy. Where consent is required for particular processing, we will request that consent separately in accordance with applicable law.`),
         ],
       },
       {
         heading: '2. Scope of This Policy',
         blocks: [
-          p(`This Privacy Policy applies to personal data processed in connection with EVOLV, including information collected through account registration, profile creation, content sharing, discovery features, user interactions, moderation, and customer support.`),
+          p(`This Privacy Policy applies to personal data processed in connection with EVOLVS, including information collected through account registration, profile creation, content sharing, discovery features, user interactions, moderation, and customer support.`),
           p(`It also describes information processed by our service providers when they provide services on our behalf.`),
           p(`Third-party websites and services accessed through links or integrations may have separate privacy policies.`),
         ],
@@ -286,7 +286,7 @@ const CONTENT = {
           p(`The visibility of this information depends on the Platform's features and your applicable settings.`),
 
           sub(`3.4 Technical and Usage Information`),
-          p(`When you use EVOLV, we may collect technical information such as:`),
+          p(`When you use EVOLVS, we may collect technical information such as:`),
           ul([
             `IP address and approximate network-derived location.`,
             `Device type, operating system, browser, and application version.`,
@@ -348,7 +348,7 @@ const CONTENT = {
       {
         heading: '5. AI Processing and Automated Systems',
         blocks: [
-          p(`EVOLV may use AI-assisted technologies for content moderation, skill identification, topic classification, and recommendations.`),
+          p(`EVOLVS may use AI-assisted technologies for content moderation, skill identification, topic classification, and recommendations.`),
           p(`Depending on the feature, these systems may analyze profile information, user-submitted content, selected preferences, and permitted interaction signals.`),
           p(`We use this processing to operate relevant features, improve discovery, and support Platform safety.`),
           p(`AI-generated classifications are not definitive judgments about a user's character, abilities, qualifications, or potential.`),
@@ -382,7 +382,7 @@ const CONTENT = {
           p(`We may disclose information where required or authorized by applicable law, a valid legal process, or a competent authority, or where necessary to investigate security incidents, address unlawful activity, protect users, or establish or defend legal claims.`),
 
           sub(`6.4 Business Transfers`),
-          p(`If EVOLV undergoes a merger, acquisition, restructuring, or transfer of assets, relevant information may be transferred as part of that transaction, subject to applicable law and appropriate safeguards.`),
+          p(`If EVOLVS undergoes a merger, acquisition, restructuring, or transfer of assets, relevant information may be transferred as part of that transaction, subject to applicable law and appropriate safeguards.`),
 
           sub(`6.5 With Your Direction or Consent`),
           p(`We may share information for other purposes when you request the sharing or provide the consent required by law.`),
@@ -392,7 +392,7 @@ const CONTENT = {
       {
         heading: '7. Public Content and Privacy Settings',
         blocks: [
-          p(`EVOLV includes social and discovery features that may make certain information available to other users.`),
+          p(`EVOLVS includes social and discovery features that may make certain information available to other users.`),
           p(`Before publishing content, consider whether you are comfortable with it being viewed, copied, or redistributed by others.`),
           p(`Changing your profile settings or deleting a post may not remove copies previously saved by other users, content quoted elsewhere, or information retained in legally required records.`),
           p(`We will provide privacy and visibility controls where supported by the Platform and will explain material limitations associated with those controls.`),
@@ -401,7 +401,6 @@ const CONTENT = {
       {
         heading: '8. Cookies and Similar Technologies',
         blocks: [
-          p(`If EVOLV uses cookies, local storage, software development kits, pixels, or similar technologies, these may support:`),
           ul([
             `Authentication and session management.`,
             `Security and fraud prevention.`,
@@ -452,7 +451,7 @@ const CONTENT = {
       {
         heading: '12. International Data Transfers',
         blocks: [
-          p(`EVOLV or its service providers may process or store information in locations outside the state or country where you reside.`),
+          p(`EVOLVS or its service providers may process or store information in locations outside the state or country where you reside.`),
           p(`Where international processing occurs, we will comply with applicable restrictions, transfer requirements, and safeguards, including any requirements imposed under Indian law or other applicable privacy laws.`),
           p(`The countries and providers involved may change as our infrastructure evolves. We will update relevant disclosures when required.`),
         ],
@@ -471,23 +470,23 @@ const CONTENT = {
             `Exercise additional rights available under the privacy laws applicable to you.`,
           ]),
           p(`You may update certain profile information and preferences through the Platform where those controls are available.`),
-          p(`To submit a privacy request, contact [Privacy Contact Email]. We may need to verify your identity before responding to protect your information.`),
+          p(`To submit a privacy request, contact evolvsco@gmail.com. We may need to verify your identity before responding to protect your information.`),
           p(`We will respond within the timeframes required by applicable law. Withdrawal of consent does not invalidate processing lawfully conducted before withdrawal, and it may affect features that depend on the withdrawn consent.`),
         ],
       },
       {
         heading: `14. Children's Privacy`,
         blocks: [
-          p(`Under this version of our Terms, EVOLV is intended for users aged 18 and above.`),
-          p(`We do not knowingly permit individuals under 18 to create accounts under this eligibility policy. If we learn that an account has been created in violation of applicable age requirements, we will take appropriate steps, including restricting or deleting the account where required.`),
-          p(`If you believe a minor has provided personal data to EVOLV, contact us at [Privacy Contact Email].`),
-          p(`We will address such reports in accordance with applicable law. If EVOLV later permits younger users, we will implement the additional notices, safeguards, and consent mechanisms required for that audience before enabling the relevant service.`),
+          p(`Under this version of our Terms, EVOLVS is intended for users aged 8 and above.`),
+          p(`We do not knowingly permit individuals under 8 to create accounts under this eligibility policy. If we learn that an account has been created in violation of applicable age requirements, we will take appropriate steps, including restricting or deleting the account where required.`),
+          p(`If you believe a minor has provided personal data to EVOLVS, contact us at evolvsco@gmail.com.`),
+          p(`We will address such reports in accordance with applicable law. If EVOLVS later permits younger users, we will implement the additional notices, safeguards, and consent mechanisms required for that audience before enabling the relevant service.`),
         ],
       },
       {
         heading: '15. Third-Party Services',
         blocks: [
-          p(`EVOLV may rely on third-party infrastructure or integrate with external websites and services.`),
+          p(`EVOLVS may rely on third-party infrastructure or integrate with external websites and services.`),
           p(`When you interact directly with those third parties, their privacy practices may apply independently of this Policy.`),
           p(`We encourage you to review the applicable policies of third-party services before providing them with information.`),
         ],
@@ -495,7 +494,7 @@ const CONTENT = {
       {
         heading: '16. Changes to This Privacy Policy',
         blocks: [
-          p(`We may update this Policy as EVOLV introduces features, changes its data practices, or responds to legal requirements.`),
+          p(`We may update this Policy as EVOLVS introduces features, changes its data practices, or responds to legal requirements.`),
           p(`The updated Policy will identify its revision date. Where a change materially affects your privacy or requires renewed consent, we will provide appropriate notice and obtain consent where required by law.`),
           p(`We will not rely solely on continued use of the Platform as consent where applicable law requires a separate affirmative action.`),
         ],
@@ -505,11 +504,11 @@ const CONTENT = {
         blocks: [
           p(`For questions, requests, or complaints relating to personal data and privacy, contact:`),
           ul([
-            `Operating Entity: [Full Legal Name]`,
-            `Registered Address: [Registered Office Address, India]`,
-            `Privacy Contact: [Privacy Email]`,
-            `Grievance Officer: [Name, once appointed]`,
-            `Grievance Email: [Dedicated Grievance Email]`,
+            `Operating Entity: Evolvs Growth Networking Private Limited`,
+            // `Registered Address: [Registered Office Address, India]`,
+            `Privacy Contact: evolvsco@gmail.com`,
+            // `Grievance Officer: [Name, once appointed]`,
+            // `Grievance Email: [Dedicated Grievance Email]`,
           ]),
           p(`Please include sufficient details about your request to allow us to identify the issue. Avoid sending passwords or unnecessary sensitive information.`),
           p(`We will acknowledge and address complaints within the timeframes applicable under the relevant laws. Where required, we will provide information about the applicable escalation or appeal mechanism.`),
@@ -518,7 +517,7 @@ const CONTENT = {
       {
         heading: '18. Applicable Law',
         blocks: [
-          p(`This Policy will be interpreted in accordance with the laws applicable to EVOLV and its processing of personal data, including applicable Indian data protection and information technology laws.`),
+          p(`This Policy will be interpreted in accordance with the laws applicable to EVOLVS and its processing of personal data, including applicable Indian data protection and information technology laws.`),
           p(`Where another jurisdiction's mandatory privacy law applies to a particular user or activity, the applicable legal requirements will also be respected.`),
         ],
       },
@@ -577,6 +576,8 @@ export default function LegalPage({ type = 'terms' }) {
 
         <p className="lg-end">
           End of {page.title}
+          <br />
+          Evolvs Growth Networking Private Limited.
         </p>
       </main>
     </div>

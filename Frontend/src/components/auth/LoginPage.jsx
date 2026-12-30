@@ -744,7 +744,7 @@ const LoginPage = () => {
         {/* Hero Section matching Reference Image */}
         <main className="hero">
           <h1>
-            Don't Just Scroll. EVOLV.
+            Don't Just Scroll. EVOLVS.
           </h1>
 
           <p className="hero-description">
