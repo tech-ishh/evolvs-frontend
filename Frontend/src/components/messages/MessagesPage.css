@@ -292,20 +292,6 @@
 .mp-chat-header-profile:hover .mp-chat-header-name { text-decoration: underline; }
 .mp-header-action-btn.active { color: #9b30ff; background: rgba(155, 48, 255, 0.1); }
 
-/* more menu */
-.mp-more-wrap { position: relative; }
-.mp-more-backdrop { position: fixed; inset: 0; background: transparent; border: 0; z-index: 40; }
-.mp-more-menu {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 41;
-  background: #fff; border-radius: 12px; min-width: 170px; padding: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-}
-.mp-more-menu button {
-  display: block; width: 100%; text-align: left; padding: 10px 12px;
-  background: none; border: 0; border-radius: 8px; font-size: 14px; cursor: pointer; color: #09030f;
-}
-.mp-more-menu button:hover { background: rgba(155, 48, 255, 0.08); }
-
 /* in-chat search */
 .mp-chat-search {
   display: flex; align-items: center; gap: 8px; padding: 8px 16px;
@@ -1595,4 +1581,26 @@
 @media (max-width: 480px) {
   .mp-composer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); }
   .mp-coming-soon { left: 10px; }
+}
+
+
+@media (max-width: 768px) {
+  .mp-chat-header {
+    gap: 6px;
+    min-height: 60px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px;
+  }
+
+  /* bigger tap targets */
+  .mp-back-btn,
+  .mp-header-action-btn {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+
+  .mp-chat-header-actions {
+    gap: 0;
+    flex-shrink: 0;
+  }
 }

@@ -58,7 +58,7 @@ const formatTime = (d) =>
 export const getFileKind = (file) =>
   file?.type?.startsWith('image/') ? 'image'
     : file?.type?.startsWith('video/') ? 'video'
-    : 'document';
+      : 'document';
 
 export const attachmentLabel = (att) => {
   if (!att) return '';
@@ -112,15 +112,15 @@ export const normaliseMessage = (m = {}, myId) => {
 
   const attachment = url
     ? {
-        url,
-        kind: detectKind(
-          att.mimeType ?? att.mimetype ?? m.mimeType ?? '',
-          att.type ?? m.attachmentType ?? m.type ?? '',
-          url
-        ),
-        name: att.fileName ?? att.originalName ?? att.name ?? m.fileName ?? url.split('/').pop(),
-        size: att.size ?? m.fileSize ?? null,
-      }
+      url,
+      kind: detectKind(
+        att.mimeType ?? att.mimetype ?? m.mimeType ?? '',
+        att.type ?? m.attachmentType ?? m.type ?? '',
+        url
+      ),
+      name: att.fileName ?? att.originalName ?? att.name ?? m.fileName ?? url.split('/').pop(),
+      size: att.size ?? m.fileSize ?? null,
+    }
     : null;
 
   return {
@@ -128,6 +128,7 @@ export const normaliseMessage = (m = {}, myId) => {
     sender: String(senderId) === String(myId) ? 'me' : 'them',
     text: m.text ?? m.content ?? m.message ?? '',
     timestamp: formatTime(m.createdAt ?? m.created_at) || m.timestamp || '',
+    createdAt: m.createdAt ?? m.created_at ?? null,
     status: m.status ?? (m.readAt || m.isRead ? 'read' : 'delivered'),
     type: attachment ? 'attachment' : (m.type ?? 'text'),
     attachment,

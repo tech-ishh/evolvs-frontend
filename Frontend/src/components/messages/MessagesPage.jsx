@@ -1,8 +1,8 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { Fragment, useState, useRef, useEffect, useCallback } from 'react';
 import {
   Home, Compass, BookOpen, MessageCircle, User,
-  LogOut, Search, MoreHorizontal, Pin,
-  Image, Paperclip, Smile, Send, ChevronLeft,
+  LogOut, Search, Pin,
+  Image, Send, ChevronLeft,
   CheckCheck, Check, X, Menu, Plus, FileText, Film, Download
 } from 'lucide-react';
 import { authService } from '../../services/authService.js';
@@ -13,7 +13,6 @@ import socketService from '../../services/socketService.js';
 import { notificationService } from '../../services/notificationService.js';
 import { isMessageNotification } from '../../components/hooks/useNotificationCount.jsx';
 import { navigate } from '../../utils/navigate.js';
-import EmojiPicker from 'emoji-picker-react';
 import SkillLoader from '../shared/SkillLoader.jsx';
 import './MessagesPage.css';
 
@@ -204,6 +203,28 @@ function AttachmentView({ attachment }) {
     </a>
   );
 }
+
+// ─── Date separator helpers ───────────────────────────────────────────────────
+const dayKey = (value) => {
+  if (!value) return '';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '' : d.toDateString();
+};
+
+const dayLabel = (value) => {
+  const date = new Date(value);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+
+  const diff = Math.round((today - day) / 86400000);
+
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  if (diff > 1 && diff < 7) return date.toLocaleDateString('en-IN', { weekday: 'long' });
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+};
 
 // ─── Single message bubble ────────────────────────────────────────────────────
 function MessageBubble({ msg, conv }) {
@@ -474,31 +495,6 @@ function MessageComposer({ onSend, onSendFile }) {
             rows={1}
             aria-label="Message input"
           />
-
-          <div className="mp-emoji-wrap" ref={emojiWrapRef}>
-            <button
-              type="button"
-              className="mp-composer-icon-btn"
-              aria-label="Emoji"
-              aria-expanded={showEmoji}
-              onClick={() => { setShowEmoji((v) => !v); setAttachOpen(false); }}
-            >
-              <Smile size={20} />
-            </button>
-
-            {showEmoji && (
-              <div className="mp-emoji-popover">
-                <EmojiPicker
-                  onEmojiClick={handleEmojiClick}
-                  width={320}
-                  height={380}
-                  lazyLoadEmojis
-                  skinTonesDisabled
-                  previewConfig={{ showPreview: false }}
-                />
-              </div>
-            )}
-          </div>
         </div>
 
         <button
@@ -586,18 +582,17 @@ function NewChatPanel({ onPick, onClose }) {
 }
 
 function ChatWindow({
-  conv, messages, onSend, onSendFile, onBack, chatOpen, onMenu, loading,
-  isPinned, onTogglePin, onMarkRead,
+  conv, messages, onSend, onSendFile, onBack, chatOpen, loading,
+  isPinned, onTogglePin,
 }) {
   const endRef = useRef(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [term, setTerm] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
 
   // reset the little panels when another conversation is opened
   useEffect(() => {
-    setSearchOpen(false); setTerm(''); setMenuOpen(false); setMediaOpen(false);
+    setSearchOpen(false); setTerm(''); setMediaOpen(false);
   }, [conv?.id]);
 
   useEffect(() => {
@@ -637,15 +632,13 @@ function ChatWindow({
         <button type="button" className="mp-back-btn" onClick={onBack} aria-label="Back to conversations">
           <ChevronLeft size={20} />
         </button>
-        <button type="button" className="mp-mobile-menu-btn" onClick={onMenu} aria-label="Open navigation menu">
-          <Menu size={22} />
-        </button>
 
         {/* avatar + name → user profile */}
         <button type="button" className="mp-chat-header-profile" onClick={openProfile} aria-label={`View ${conv.user}'s profile`}>
           <ConvAvatar src={conv.avatar} name={conv.user} size={40} online={conv.online} />
           <div className="mp-chat-header-info">
             <div className="mp-chat-header-name">{conv.user}</div>
+            {conv.online && <div className="mp-chat-header-status">Online</div>}
           </div>
         </button>
 
@@ -677,31 +670,6 @@ function ChatWindow({
             <Image size={18} />
           </button>
 
-          <div className="mp-more-wrap">
-            <button
-              type="button"
-              className="mp-header-action-btn"
-              aria-label="More options"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <MoreHorizontal size={18} />
-            </button>
-
-            {menuOpen && (
-              <>
-                <button type="button" className="mp-more-backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
-                <div className="mp-more-menu" role="menu">
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); openProfile(); }}>
-                    View profile
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onMarkRead(); }}>
-                    Mark as read
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
         </div>
       </header>
 
@@ -751,7 +719,6 @@ function ChatWindow({
       )}
 
       <div className="mp-messages-area" role="log" aria-live="polite" aria-label="Messages">
-        <div className="mp-date-sep"><span className="mp-date-sep-label">Today</span></div>
 
         {loading && messages.length === 0 && (
           <SkillLoader size="sm" label="Loading messages..." />
@@ -761,9 +728,21 @@ function ChatWindow({
           <p style={{ textAlign: 'center', fontSize: 13, color: 'rgba(9,3,15,0.4)' }}>No messages found</p>
         )}
 
-        {visible.map((msg) => (
-          <MessageBubble key={msg.id} msg={msg} conv={conv} />
-        ))}
+        {visible.map((msg, i) => {
+          const key = dayKey(msg.createdAt);
+          const showDate = key && key !== dayKey(visible[i - 1]?.createdAt);
+
+          return (
+            <Fragment key={msg.id}>
+              {showDate && (
+                <div className="mp-date-sep">
+                  <span className="mp-date-sep-label">{dayLabel(msg.createdAt)}</span>
+                </div>
+              )}
+              <MessageBubble msg={msg} conv={conv} />
+            </Fragment>
+          );
+        })}
 
         <div ref={endRef} />
       </div>
@@ -1020,8 +999,11 @@ export default function MessagesPage() {
     const tempId = `local-${Date.now()}`;
     const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
-    const tempMsg = { id: tempId, sender: 'me', text, timestamp: timeStr, status: 'sending', type: 'text' };
-
+    const tempMsg = {
+      id: tempId, sender: 'me', text, timestamp: timeStr,
+      createdAt: new Date().toISOString(),
+      status: 'sending', type: 'text',
+    };
     setAllMessages((prev) => ({ ...prev, [convId]: [...(prev[convId] || []), tempMsg] }));
     setConversations((prev) =>
       prev.map((c) => (c.id === convId ? { ...c, lastMessage: text, timestamp: timeStr } : c))
@@ -1031,7 +1013,9 @@ export default function MessagesPage() {
       const saved = await messageService.sendMessage(convId, text, myId);
       setAllMessages((prev) => ({
         ...prev,
-        [convId]: (prev[convId] || []).map((m) => (m.id === tempId ? saved : m)),
+        [convId]: (prev[convId] || []).map((m) =>
+          m.id === tempId ? { ...saved, createdAt: saved.createdAt ?? tempMsg.createdAt } : m
+        ),
       }));
     } catch (err) {
       console.error('[MessagesPage] send failed:', err);
@@ -1056,9 +1040,9 @@ export default function MessagesPage() {
 
     const tempMsg = {
       id: tempId, sender: 'me', text: text || '', timestamp: timeStr,
+      createdAt: new Date().toISOString(),
       status: 'sending', type: 'attachment', attachment,
     };
-
     setAllMessages((prev) => ({ ...prev, [convId]: [...(prev[convId] || []), tempMsg] }));
     setConversations((prev) =>
       prev.map((c) =>
@@ -1068,7 +1052,11 @@ export default function MessagesPage() {
 
     try {
       const saved = await messageService.sendAttachment(convId, file, text, myId);
-      const finalMsg = { ...saved, attachment: saved.attachment ?? attachment };
+      const finalMsg = {
+        ...saved,
+        attachment: saved.attachment ?? attachment,
+        createdAt: saved.createdAt ?? tempMsg.createdAt,
+      };
       setAllMessages((prev) => ({
         ...prev,
         [convId]: (prev[convId] || []).map((m) => (m.id === tempId ? finalMsg : m)),
@@ -1215,15 +1203,8 @@ export default function MessagesPage() {
         onBack={() => setChatOpen(false)}
         chatOpen={chatOpen}
         loading={msgLoading}
-        onMenu={() => setMobileMenuOpen(true)}
         isPinned={activeId ? pinnedIds.includes(activeId) : false}
         onTogglePin={() => activeId && togglePin(activeId)}
-        onMarkRead={() => {
-          if (!activeConv) return;
-          markConvNotifsRead(activeConv);
-          messageService.markRead(activeConv.id).catch(() => { });
-          setConversations((prev) => prev.map((c) => (c.id === activeConv.id ? { ...c, unreadCount: 0 } : c)));
-        }}
       />
     </div>
   );
