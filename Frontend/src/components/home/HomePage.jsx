@@ -13,32 +13,21 @@ const SeriesPicker = lazy(() => import('../shared/SeriesPicker.jsx'));
 import {
   Home,
   Compass,
-  PlaySquare,
-  Users,
   Bell,
-  User,
-  Bookmark,
-  LayoutGrid,
-  Plus,
   Search,
-  SlidersHorizontal,
-  ChevronRight,
   Heart,
   MessageCircle,
   Share2,
   BookmarkPlus,
   MoreHorizontal,
   Play,
-  ChevronLeft,
   LogOut,
-  CheckCheck,
   X,
   Clapperboard,
   BookOpen,
   Check,
   Target,
   Sparkles,
-  ArrowRight,
   CheckCircle2,
   Menu,
   LayoutDashboard,
@@ -54,25 +43,23 @@ import { CURIOSITY_DOMAINS } from '../onboarding/onboardingData.js';
 import InfoTip from '../info/InfoTip.jsx';
 import { authService } from '../../services/authService.js';
 import { homePostService, postSkillCache } from '../../services/homePostService.js';
-import { connectionService } from '../../services/connectionService.js';
 import { fetchHomeTabs, mapTabsToLabels } from '../../services/homeTabService.js';
 import { profileService } from '../../services/profileService.js';
 import { getProfile } from '../../services/getProfile.js';
 import socketService from '../../services/socketService.js';
 import { useUnreadCounts } from '../../components/hooks/useNotificationCount.jsx';
 import { useInView, useLearningTracker } from '../../components/hooks/useLearningTracker.js';
-import { useConnectionRequestCount } from '../../components/hooks/useConnectionRequestCount.jsx';
 import { navigate } from '../../utils/navigate.js';
 import SeriesExploreButton, { getPostSeriesInfo } from '../shared/SeriesExploreButton.jsx';
 import GlobalSearch from '../search/GlobalSearch.jsx';
 import { imageSrc as optimizeMedia, videoSrc, videoPoster } from '../../utils/media.js';
 import RecentlyLearned from './RecentlyLearned.jsx';
+const ImageCropModal = lazy(() => import('../shared/ImageCropModal.jsx'));
 
 import {
   getPostReactions,
   getPostLearned,
   normaliseReactions,
-  setMyReaction,
   getCachedFlags,
 } from '../../services/reactionTotals.js';
 
@@ -2375,6 +2362,7 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   const [selectedSeries, setSelectedSeries] = useState(null);
   const [showSeriesSheet, setShowSeriesSheet] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
+  const [cropFile, setCropFile] = useState(null);
   const [uploadPct, setUploadPct] = useState(0);
   const [uploadPhase, setUploadPhase] = useState('');
   const handleProgress = (pct, phase) => {
@@ -2487,24 +2475,37 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
   // ─────────────────────────────────────
   const handleFileChange = (e) => {
     const files = Array.from(e.target.files || []);
-
     if (!files.length) return;
 
-    setPostData((prev) => ({
-      ...prev,
-      files,
-    }));
+    previewFiles.forEach(({ url }) => URL.revokeObjectURL(url));
 
-    const previews = files.map((file) => ({
+    setPostData((prev) => ({ ...prev, files }));
+    setPreviewFiles(files.map((file) => ({
       file,
+      original: file, // fari edit karva mate
       url: URL.createObjectURL(file),
       name: file.name,
       type: file.type,
-    }));
+    })));
 
-    setPreviewFiles(previews);
+    // image hoy to crop popup kholo (GIF nahi, nahi to animation jati rahe)
+    const first = files[0];
+    if (first.type.startsWith('image/') && first.type !== 'image/gif') {
+      setCropFile(first);
+    }
   };
 
+  const handleCropApply = (cropped) => {
+    const old = previewFiles[0];
+    if (!old) return;
+
+    const url = URL.createObjectURL(cropped);
+    URL.revokeObjectURL(old.url);
+
+    setPreviewFiles([{ ...old, file: cropped, url, name: cropped.name, type: cropped.type }]);
+    setPostData((prev) => ({ ...prev, files: [cropped] }));
+    setCropFile(null);
+  };
   // ─────────────────────────────────────
   // Remove selected file
   // ─────────────────────────────────────
@@ -2826,6 +2827,19 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
                   <img src={item.url} alt={item.name} />
                 )}
               </div>
+              {item.type.startsWith('image/') && item.original.type !== 'image/gif' && (
+                <button
+                  type="button"
+                  onClick={() => setCropFile(item.original)}
+                  style={{
+                    position: 'absolute', top: 'auto', right: 'auto', bottom: 5, left: 5,
+                    width: 'auto', height: 22, padding: '0 8px', borderRadius: 11,
+                    fontSize: 11, fontWeight: 600,
+                  }}
+                >
+                  Edit
+                </button>
+              )}
               <button type="button" onClick={() => removeFile(index)} aria-label={`Remove ${item.name}`}>×</button>
             </div>
           ))}
@@ -2964,6 +2978,16 @@ function PostComposer({ user, profileAvatar, profileName, onPostCreated }) {
           onClose={() => setShowSkillPicker(false)}
           onApply={setSelectedSkills}
         />
+      )}
+      {cropFile && (
+        <Suspense fallback={null}>
+          <ImageCropModal
+            file={cropFile}
+            hideShapes={['circle']}
+            onCancel={() => setCropFile(null)}
+            onApply={handleCropApply}
+          />
+        </Suspense>
       )}
       {previewItem && (
         <MediaPreviewModal
