@@ -16,6 +16,9 @@ import { navigate } from '../../utils/navigate.js';
 import SkillLoader from '../shared/SkillLoader.jsx';
 import './MessagesPage.css';
 import './MessagesTheme.css';
+import './ChatTheme.css';
+import ChatThemeMenu from './ChatThemeMenu.jsx';
+import { useChatTheme, wallStyle } from './chatThemes.js';
 import ChatComposer from './ChatComposer.jsx';
 import PhotoGrid, { groupPhotos } from './PhotoGrid.jsx';
 
@@ -352,7 +355,7 @@ function NewChatPanel({ onPick, onClose }) {
 
 function ChatWindow({
   conv, messages, onSend, onSendFile, onBack, chatOpen, loading,
-  isPinned, onTogglePin,
+  isPinned, onTogglePin, themeId, onThemeChange,
 }) {
   const endRef = useRef(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -368,9 +371,12 @@ function ChatWindow({
     if (!term) endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, term]);
 
+  const wall = wallStyle(themeId);
+  const chatClass = `mp-chat${chatOpen ? ' chat-open' : ''}${wall ? ' has-wall' : ''}`;
+
   if (!conv) {
     return (
-      <div className={`mp-chat${chatOpen ? ' chat-open' : ''}`}>
+      <div className={chatClass} style={wall || undefined}>
         <div className="mp-empty-chat">
           <div className="mp-empty-chat-icon"><MessageCircle size={28} /></div>
           <p>Select a conversation to start chatting</p>
@@ -396,7 +402,7 @@ function ChatWindow({
   const docs = mediaItems.filter((m) => m.attachment.kind === 'document');
 
   return (
-    <div className={`mp-chat${chatOpen ? ' chat-open' : ''}`}>
+    <div className={chatClass} style={wall || undefined}>
       <header className="mp-chat-header">
         <button type="button" className="mp-back-btn" onClick={onBack} aria-label="Back to conversations">
           <ChevronLeft size={20} />
@@ -430,15 +436,11 @@ function ChatWindow({
             <Pin size={18} fill={isPinned ? 'currentColor' : 'none'} />
           </button>
 
-          <button
-            type="button"
-            className={`mp-header-action-btn${mediaOpen ? ' active' : ''}`}
-            aria-label="Media"
-            onClick={() => setMediaOpen((v) => !v)}
-          >
-            <Image size={18} />
-          </button>
-
+          <ChatThemeMenu
+            themeId={themeId}
+            onSelect={onThemeChange}
+            onShowMedia={() => setMediaOpen(true)}
+          />
         </div>
       </header>
 
@@ -539,6 +541,7 @@ export default function MessagesPage() {
   const [pinnedIds, setPinnedIds] = useState(() => {
     try { return JSON.parse(localStorage.getItem('mp-pinned') || '[]'); } catch { return []; }
   });
+  const [themeId, setThemeId] = useChatTheme(myId);
 
   const activeConv = conversations.find((c) => c.id === activeId) ?? null;
   const activeMessages = (activeId && allMessages[activeId]) || [];
@@ -974,6 +977,8 @@ export default function MessagesPage() {
         loading={msgLoading}
         isPinned={activeId ? pinnedIds.includes(activeId) : false}
         onTogglePin={() => activeId && togglePin(activeId)}
+        themeId={themeId}
+        onThemeChange={setThemeId}
       />
     </div>
   );

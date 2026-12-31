@@ -1,0 +1,60 @@
+/* Load AFTER MessagesTheme.css */
+
+/* selected wallpaper (!important beats the old doodle background) */
+.mp-layout .mp-chat.has-wall {
+  background: var(--wall-color) var(--wall-desktop) center / var(--wall-size) var(--wall-repeat) !important;
+}
+@media (max-width: 768px) {
+  .mp-layout .mp-chat.has-wall {
+    background: var(--wall-color) var(--wall-mobile) center / cover no-repeat !important;
+  }
+}
+/* keeps their messages readable on a wallpaper */
+.mp-layout .mp-chat.has-wall .mp-msg-row.them .mp-bubble:not(.mp-bubble-emoji):not(.mp-bubble-att) {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(9, 3, 15, 0.12);
+}
+
+/* three dot menu */
+.mp-layout .mp-chat-header { position: relative; z-index: 30; }
+.mp-more-wrap { position: relative; }
+.mp-more-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; min-width: 180px; padding: 6px;
+  background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(9, 3, 15, 0.18);
+}
+.mp-more-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px;
+  border: 0; border-radius: 8px; background: none; font: 500 14px 'Inter', sans-serif;
+  color: #09030F; cursor: pointer; white-space: nowrap;
+}
+.mp-more-menu button:hover { background: #F3EEFC; }
+
+/* theme picker: popup on desktop, bottom sheet on mobile */
+.mp-theme-layer {
+  position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center;
+  background: rgba(9, 3, 15, 0.45); font-family: 'Inter', sans-serif;
+}
+.mp-theme-box {
+  width: min(520px, 92vw); max-height: 80dvh; overflow-y: auto; box-sizing: border-box;
+  padding: 18px; background: #fff; color: #09030F; border-radius: 18px;
+}
+.mp-theme-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.mp-theme-head button { background: none; border: 0; cursor: pointer; }
+.mp-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; }
+.mp-theme-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none;
+  font: 500 12px 'Inter', sans-serif; color: inherit; text-align: center; cursor: pointer;
+}
+.mp-theme-thumb {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 9 / 16; color: #8B4CF0;
+  background: #fff center / cover; border: 2px solid #e9e3f5; border-radius: 12px;
+}
+.mp-theme-card.selected .mp-theme-thumb { border-color: #8B4CF0; }
+
+@media (max-width: 768px) {
+  .mp-theme-layer { place-items: end stretch; }
+  .mp-theme-box {
+    width: 100%; max-height: 75dvh; border-radius: 20px 20px 0 0;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+}
