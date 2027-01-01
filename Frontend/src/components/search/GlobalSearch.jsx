@@ -107,8 +107,7 @@ export default function GlobalSearch({ inline = false, showConnect = false, auto
     const timer = setTimeout(async () => {
       try {
         const found = await userSearchService.search(q, type, { signal: controller.signal });
-        const list = type === 'user' ? found.filter((u) => String(u.id) !== String(me)) : found;
-        setResult({ key, items: list, error: '' });
+        setResult({ key, items: found, error: '' });
       } catch (err) {
         if (err.name === 'AbortError') return;
         setResult({ key, items: [], error: 'Could not search right now. Please try again.' });
@@ -293,7 +292,7 @@ export default function GlobalSearch({ inline = false, showConnect = false, auto
                 return (
                   <div key={item.id} className="gs-row">
                     {row(item, () => select(item), ICONS[type])}
-                    {showConnect && type === 'user' && statusReady && (
+                    {showConnect && type === 'user' && statusReady && String(item.id) !== String(me) && (
                       <button type="button"
                         className={`gs-connect ${status === 'pending' || status === 'connected' ? 'on' : ''}`}
                         onClick={() => toggle(item)}>

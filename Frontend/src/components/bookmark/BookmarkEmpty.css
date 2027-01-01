@@ -1,0 +1,22 @@
+.bme {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 32px;
+  width: 100%; max-width: 900px; margin: auto; padding: 32px 20px; box-sizing: border-box; color: #17102b;
+}
+.bme-text { flex: 1 1 280px; }
+.bme-kicker { display: inline-flex; align-items: center; gap: 6px; color: #9d4bec; font-size: 13px; font-weight: 700; }
+.bme h1 { margin: 12px 0; font-size: clamp(28px, 3.2vw, 42px); line-height: 1.15; font-weight: 800; color: #17102b; }
+.bme h1 span { background: linear-gradient(transparent 68%, #e6d6ff 68%); }
+.bme p { margin: 0 0 24px; max-width: 380px; font-size: 15px; line-height: 1.7; color: #6f6285; }
+.bme button {
+  display: inline-flex; align-items: center; gap: 8px; padding: 14px 28px; border: 0; border-radius: 999px;
+  background: #9d4bec; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.bme button:hover { background: #8a38da; }
+.bme button:focus-visible { outline: 3px solid #c4a1ff; outline-offset: 3px; }
+.bme-art { flex: 1 1 260px; max-width: 380px; width: 100%; height: auto; }
+
+@media (max-width: 600px) {
+  .bme { text-align: center; }
+  .bme-art { order: -1; max-width: 260px; flex-basis: 100%; }
+  .bme p { margin-inline: auto; }
+}

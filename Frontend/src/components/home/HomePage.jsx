@@ -18,7 +18,6 @@ import {
   Heart,
   MessageCircle,
   Share2,
-  BookmarkPlus,
   MoreHorizontal,
   Play,
   LogOut,
@@ -37,7 +36,8 @@ import {
   RefreshCw,
   Layers,
   ListPlus,
-  Volume2, VolumeX
+  Volume2, VolumeX,
+  Bookmark
 } from 'lucide-react';
 import { CURIOSITY_DOMAINS } from '../onboarding/onboardingData.js';
 import InfoTip from '../info/InfoTip.jsx';
@@ -100,7 +100,7 @@ const MAIN_NAV = [
   { id: 'home', label: 'Home', icon: Home, href: '/home' },
   { id: 'discover', label: 'Discover', icon: Compass, href: '/discover' },
   { id: 'mylearning', label: 'My Learning', icon: BookOpen, href: '/learning' },
-  // { id: 'bookmark', label: 'Bookmark', icon: Bookmark, href: '/bookmark' },
+  { id: 'bookmark', label: 'Bookmark', icon: Bookmark, href: '/bookmark' },
 ];
 
 const COMMUNITY_NAV = [
@@ -1035,8 +1035,7 @@ function DocumentCard({ post, onOpen }) {
 // FEED POST
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
-function FeedPostBase({ post, isMostLearned, onAppreciate, onHelpful, onLearned, onDiscuss, hideSeriesButton, onSeriesAdded }) {
-  const [showMenu, setShowMenu] = useState(false);
+function FeedPostBase({ post, isMostLearned, onAppreciate, onHelpful, onLearned, onDiscuss, onSave, hideSeriesButton, onSeriesAdded }) {  const [showMenu, setShowMenu] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [showSeriesPicker, setShowSeriesPicker] = useState(false);
   const [addingToSeries, setAddingToSeries] = useState(false);
@@ -1380,7 +1379,7 @@ function FeedPostBase({ post, isMostLearned, onAppreciate, onHelpful, onLearned,
         </div>
 
         {/* Bookmark */}
-        {/* <button
+        <button
           className={`hp-save-btn ${post.saved ? 'saved' : ''}`}
           onClick={() => onSave(post.id)}
           onTouchStart={() => startLongPress('Bookmark')}
@@ -1401,9 +1400,8 @@ function FeedPostBase({ post, isMostLearned, onAppreciate, onHelpful, onLearned,
             fill={post.saved ? 'currentColor' : 'none'}
             aria-hidden="true"
           />
-        </button> */}
+        </button>
 
-        {/* More */}
         {/* More: only on my own post that can be added to a series */}
         {canAddToSeries && (
           <div style={{ position: 'relative' }}>

@@ -20,7 +20,7 @@ const NORMALISE = {
     avatar: fullUrl(u.avatarUrl ?? u.avatar),
     field: u.field ?? u.role ?? '',
   }),
-  skill: (s) => ({ id: s.skillId ?? s.id, name: s.name ?? '' }),
+  skill: (s) => ({ id: s.skillId ?? s.id ?? s._id, name: s.name ?? s.skillName ?? s.title ?? '' }),
   // posts / series no response haji joyo nathi, etle ghana field names check karya che
   post: (p) => ({
     id: p.postId ?? p.id ?? p._id,
@@ -52,7 +52,11 @@ async function search(query, type = 'user', { signal } = {}) {
   if (!res.ok) throw new Error(payload?.message || `Search failed (${res.status})`);
 
   // Response: data.users.results / data.skills.results ...
-  const list = payload?.data?.[RESPONSE_KEY[type]]?.results ?? [];
+  // supports data: [...], data.users.results, data.users and data.results
+  const data = payload?.data;
+  const group = data?.[RESPONSE_KEY[type]];
+  const list = [data, group?.results, group, data?.results].find(Array.isArray) ?? [];
+
   return list.map(NORMALISE[type]).filter((item) => item.id != null);
 }
 

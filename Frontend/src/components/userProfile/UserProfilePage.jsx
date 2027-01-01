@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Play, Grid3x3, Film, FileText, GraduationCap, School } from 'lucide-react';
+import { ArrowLeft, Play, Grid3x3, Film, FileText, GraduationCap, School, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { authService } from '../../services/authService.js';
 import { profileService } from '../../services/profileService.js';
 import { homePostService } from '../../services/homePostService.js';
@@ -22,6 +23,34 @@ function Avatar({ src, name, size = 90 }) {
     <div className="up-avatar-fallback" style={{ width: size, height: size, fontSize: size * 0.36 }}>{initials}</div>
   ) : (
     <img className="up-avatar" src={src} alt={name} style={{ width: size, height: size }} onError={() => setErr(true)} />
+  );
+}
+
+function PhotoViewer({ src, name, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  return createPortal(
+    <div className="up-viewer" role="dialog" aria-modal="true" aria-label="Profile photo" onClick={onClose}>
+      <button type="button" className="up-viewer-close" onClick={onClose} aria-label="Close" autoFocus>
+        <X size={24} />
+      </button>
+      <img
+        className="up-viewer-img"
+        src={src}
+        alt={name}
+        onClick={(e) => e.stopPropagation()}
+      />
+    </div>,
+    document.body
   );
 }
 
@@ -72,6 +101,7 @@ export default function UserProfilePage() {
   const [tab, setTab] = useState('posts');
   const [orgs, setOrgs] = useState({});
   const [msgNotice, setMsgNotice] = useState('');
+  const [showPhoto, setShowPhoto] = useState(false);
 
   const { statusMap, statusReady, toggle } = useConnections(me);
   const status = statusMap[String(userId)]?.status ?? 'none';
@@ -103,6 +133,7 @@ export default function UserProfilePage() {
     setPosts([]);
     setPostsLoading(true);
     setOrgs({});
+    setShowPhoto(false);
 
     (async () => {
       try {
@@ -279,7 +310,15 @@ export default function UserProfilePage() {
           <>
             {/* Top: avatar + stats */}
             <section className="up-top">
-              <Avatar src={profile.avatar} name={profile.name} size={90} />
+              <button
+                type="button"
+                className="up-avatar-btn"
+                onClick={() => setShowPhoto(true)}
+                disabled={!profile.avatar}
+                aria-label="View profile photo"
+              >
+                <Avatar src={profile.avatar} name={profile.name} size={90} />
+              </button>
               <div className="up-stats">
                 <div><strong>{postsLoading ? '–' : posts.length}</strong><span>Posts</span></div>
                 <div
@@ -425,6 +464,13 @@ export default function UserProfilePage() {
           </>
         )}
       </main>
+      {showPhoto && profile?.avatar && (
+        <PhotoViewer
+          src={profile.avatar}
+          name={profile.name}
+          onClose={() => setShowPhoto(false)}
+        />
+      )}
     </div >
   );
 }

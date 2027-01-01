@@ -6,25 +6,26 @@ import { HomeSidebar, HomeHeader, RightSidebar } from '../home/HomePage.jsx';
 import { authService } from '../../services/authService.js';
 import getProfile from '../../services/getProfile.js';
 import { navigate } from '../../utils/navigate.js';
+import BookmarkEmpty from './BookmarkEmpty.jsx';
 import './BookmarkPage.css';
 
 // Sample data: replace with the bookmark API later
 const SAMPLE_POSTS = [
-  {
-    id: 1, name: 'vaishuuu', date: '12/11/2026', skill: 'Python', type: 'photo',
-    caption: 'GDP chart I made while learning data visualisation.',
-    appreciate: 12, helpful: 5, learned: 8, comments: 3,
-  },
-  {
-    id: 2, name: 'kumkum_12', date: '14/12/2026', skill: 'Photography', type: 'video',
-    caption: 'How to frame a shot using yellow tones.',
-    appreciate: 7, helpful: 2, learned: 4, comments: 1,
-  },
-  {
-    id: 3, name: 'evolvs_learner', date: '18/12/2026', skill: 'Physics', type: 'document',
-    caption: "Short notes on Coulomb's law.", fileName: 'coulombs-law-notes.pdf',
-    appreciate: 9, helpful: 11, learned: 6, comments: 0,
-  },
+  // {
+  //   id: 1, name: 'vaishuuu', date: '12/11/2026', skill: 'Python', type: 'photo',
+  //   caption: 'GDP chart I made while learning data visualisation.',
+  //   appreciate: 12, helpful: 5, learned: 8, comments: 3,
+  // },
+  // {
+  //   id: 2, name: 'kumkum_12', date: '14/12/2026', skill: 'Photography', type: 'video',
+  //   caption: 'How to frame a shot using yellow tones.',
+  //   appreciate: 7, helpful: 2, learned: 4, comments: 1,
+  // },
+  // {
+  //   id: 3, name: 'evolvs_learner', date: '18/12/2026', skill: 'Physics', type: 'document',
+  //   caption: "Short notes on Coulomb's law.", fileName: 'coulombs-law-notes.pdf',
+  //   appreciate: 9, helpful: 11, learned: 6, comments: 0,
+  // },
 ];
 
 const FILTERS = [
@@ -110,7 +111,7 @@ export default function BookmarkPage() {
   const [removed, setRemoved] = useState(null);
 
   useEffect(() => {
-    getProfile.getProfile().then(setProfile).catch(() => {});
+    getProfile.getProfile().then(setProfile).catch(() => { });
   }, []);
 
   const visible = posts.filter((p) => filter === 'all' || p.type === filter);
@@ -123,6 +124,10 @@ export default function BookmarkPage() {
   const undo = () => {
     setPosts((list) => [...list, removed].sort((a, b) => a.id - b.id));
     setRemoved(null);
+  };
+  const explore = () => {
+    navigate('/home');
+    window.dispatchEvent(new Event('navigated'));
   };
 
   if (!user) return null;
@@ -145,25 +150,6 @@ export default function BookmarkPage() {
 
         <main className="hp-feed">
           <div className="bm-wrap">
-            <section className="bm-hero">
-              <Bookmark size={28} aria-hidden="true" />
-              <div>
-                <h1>Your Bookmarks</h1>
-                <p>Posts you save are kept here, so you can come back and learn anytime.</p>
-              </div>
-            </section>
-
-            <div className="bm-filters">
-              {FILTERS.map(([key, label]) => (
-                <button type="button" key={key}
-                  className={filter === key ? 'active' : ''}
-                  onClick={() => setFilter(key)}
-                  aria-pressed={filter === key}>
-                  {label} ({posts.filter((p) => key === 'all' || p.type === key).length})
-                </button>
-              ))}
-            </div>
-
             {removed && (
               <div className="bm-undo" role="status">
                 Bookmark removed
@@ -171,18 +157,35 @@ export default function BookmarkPage() {
               </div>
             )}
 
-            {visible.length === 0 ? (
-              <div className="bm-empty">
-                <p>Nothing saved here yet.</p>
-                <button type="button" onClick={() => {
-                  navigate('/home');
-                  window.dispatchEvent(new Event('navigated'));
-                }}>
-                  Explore posts
-                </button>
-              </div>
+            {posts.length === 0 ? (
+              <BookmarkEmpty onExplore={explore} />
             ) : (
-              visible.map((p) => <SavedPost key={p.id} post={p} onRemove={remove} />)
+              <>
+                <section className="bm-hero">
+                  <Bookmark size={28} aria-hidden="true" />
+                  <div>
+                    <h1>Your Bookmarks</h1>
+                    <p>Posts you save are kept here, so you can come back and learn anytime.</p>
+                  </div>
+                </section>
+
+                <div className="bm-filters">
+                  {FILTERS.map(([key, label]) => (
+                    <button type="button" key={key}
+                      className={filter === key ? 'active' : ''}
+                      onClick={() => setFilter(key)}
+                      aria-pressed={filter === key}>
+                      {label} ({posts.filter((p) => key === 'all' || p.type === key).length})
+                    </button>
+                  ))}
+                </div>
+
+                {visible.length === 0 ? (
+                  <div className="bm-empty"><p>Nothing saved in this category yet.</p></div>
+                ) : (
+                  visible.map((p) => <SavedPost key={p.id} post={p} onRemove={remove} />)
+                )}
+              </>
             )}
           </div>
         </main>
